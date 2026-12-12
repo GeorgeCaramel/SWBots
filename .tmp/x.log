@@ -1,0 +1,818 @@
+Apache Maven 3.9.11 (3e54c93a704957b63ee3494413a2b544fd3d825b)
+Maven home: D:\IDEA Work\SWBots\.tmp\maven
+Java version: 1.8.0_422, vendor: Azul Systems, Inc., runtime: D:\zulujdk8\jre
+Default locale: zh_CN, platform encoding: GBK
+OS name: "windows 10", version: "10.0", arch: "amd64", family: "windows"
+[DEBUG] Created new class realm maven.api
+[DEBUG] Importing foreign packages into class realm maven.api
+[DEBUG]   Imported: javax.annotation.* < plexus.core
+[DEBUG]   Imported: javax.annotation.security.* < plexus.core
+[DEBUG]   Imported: javax.inject.* < plexus.core
+[DEBUG]   Imported: org.apache.maven.* < plexus.core
+[DEBUG]   Imported: org.apache.maven.artifact < plexus.core
+[DEBUG]   Imported: org.apache.maven.classrealm < plexus.core
+[DEBUG]   Imported: org.apache.maven.cli < plexus.core
+[DEBUG]   Imported: org.apache.maven.configuration < plexus.core
+[DEBUG]   Imported: org.apache.maven.exception < plexus.core
+[DEBUG]   Imported: org.apache.maven.execution < plexus.core
+[DEBUG]   Imported: org.apache.maven.execution.scope < plexus.core
+[DEBUG]   Imported: org.apache.maven.graph < plexus.core
+[DEBUG]   Imported: org.apache.maven.lifecycle < plexus.core
+[DEBUG]   Imported: org.apache.maven.model < plexus.core
+[DEBUG]   Imported: org.apache.maven.monitor < plexus.core
+[DEBUG]   Imported: org.apache.maven.plugin < plexus.core
+[DEBUG]   Imported: org.apache.maven.profiles < plexus.core
+[DEBUG]   Imported: org.apache.maven.project < plexus.core
+[DEBUG]   Imported: org.apache.maven.reporting < plexus.core
+[DEBUG]   Imported: org.apache.maven.repository < plexus.core
+[DEBUG]   Imported: org.apache.maven.rtinfo < plexus.core
+[DEBUG]   Imported: org.apache.maven.settings < plexus.core
+[DEBUG]   Imported: org.apache.maven.toolchain < plexus.core
+[DEBUG]   Imported: org.apache.maven.usability < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.* < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.authentication < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.authorization < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.events < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.observers < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.proxy < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.repository < plexus.core
+[DEBUG]   Imported: org.apache.maven.wagon.resource < plexus.core
+[DEBUG]   Imported: org.codehaus.classworlds < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.* < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.classworlds < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.component < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.configuration < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.container < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.context < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.lifecycle < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.logging < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.personality < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.util.xml.Xpp3Dom < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.util.xml.pull.XmlPullParser < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.util.xml.pull.XmlPullParserException < plexus.core
+[DEBUG]   Imported: org.codehaus.plexus.util.xml.pull.XmlSerializer < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.* < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.artifact < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.collection < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.deployment < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.graph < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.impl < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.installation < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.internal.impl < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.metadata < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.repository < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.resolution < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.spi < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.transfer < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.util < plexus.core
+[DEBUG]   Imported: org.eclipse.aether.version < plexus.core
+[DEBUG]   Imported: org.fusesource.jansi.* < plexus.core
+[DEBUG]   Imported: org.slf4j.* < plexus.core
+[DEBUG]   Imported: org.slf4j.event.* < plexus.core
+[DEBUG]   Imported: org.slf4j.helpers.* < plexus.core
+[DEBUG]   Imported: org.slf4j.spi.* < plexus.core
+[DEBUG] Populating class realm maven.api
+[DEBUG] Created adapter factory; available factories [file-lock, rwlock-local, semaphore-local, noop]; available name mappers [discriminating, file-gav, file-hgav, file-static, gav, static]
+[INFO] Error stacktraces are turned on.
+[DEBUG] Message scheme: plain
+[DEBUG] Reading global settings from D:\IDEA Work\SWBots\.tmp\maven\conf\settings.xml
+[DEBUG] Reading user settings from C:\Users\Administrator\.m2\settings.xml
+[DEBUG] Reading global toolchains from D:\IDEA Work\SWBots\.tmp\maven\conf\toolchains.xml
+[DEBUG] Reading user toolchains from C:\Users\Administrator\.m2\toolchains.xml
+[DEBUG] Using local repository at C:\Users\Administrator\.m2\repository
+[DEBUG] Using manager EnhancedLocalRepositoryManager with priority 10.0 for C:\Users\Administrator\.m2\repository
+[INFO] Scanning for projects...
+[DEBUG] Extension realms for project com.example:SkyWarsBots:jar:1.0.0: (none)
+[DEBUG] Looking up lifecycle mappings for packaging jar from ClassRealm[plexus.core, parent: null]
+[DEBUG] === REACTOR BUILD PLAN ================================================
+[DEBUG] Project: com.example:SkyWarsBots:jar:1.0.0
+[DEBUG] Tasks:   [clean, compile]
+[DEBUG] Style:   Regular
+[DEBUG] =======================================================================
+[INFO] 
+[INFO] ----------------------< com.example:SkyWarsBots >-----------------------
+[INFO] Building SkyWarsBots 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[DEBUG] Lifecycle clean -> [pre-clean, clean, post-clean]
+[DEBUG] Lifecycle default -> [validate, initialize, generate-sources, process-sources, generate-resources, process-resources, compile, process-classes, generate-test-sources, process-test-sources, generate-test-resources, process-test-resources, test-compile, process-test-classes, test, prepare-package, package, pre-integration-test, integration-test, post-integration-test, verify, install, deploy]
+[DEBUG] Lifecycle site -> [pre-site, site, post-site, site-deploy]
+[DEBUG] Lifecycle clean -> [pre-clean, clean, post-clean]
+[DEBUG] Lifecycle default -> [validate, initialize, generate-sources, process-sources, generate-resources, process-resources, compile, process-classes, generate-test-sources, process-test-sources, generate-test-resources, process-test-resources, test-compile, process-test-classes, test, prepare-package, package, pre-integration-test, integration-test, post-integration-test, verify, install, deploy]
+[DEBUG] Lifecycle site -> [pre-site, site, post-site, site-deploy]
+[DEBUG] Creating adapter using nameMapper 'gav' and factory 'rwlock-local'
+[DEBUG] Lifecycle clean -> [pre-clean, clean, post-clean]
+[DEBUG] Lifecycle default -> [validate, initialize, generate-sources, process-sources, generate-resources, process-resources, compile, process-classes, generate-test-sources, process-test-sources, generate-test-resources, process-test-resources, test-compile, process-test-classes, test, prepare-package, package, pre-integration-test, integration-test, post-integration-test, verify, install, deploy]
+[DEBUG] Lifecycle site -> [pre-site, site, post-site, site-deploy]
+[DEBUG] Lifecycle clean -> [pre-clean, clean, post-clean]
+[DEBUG] Lifecycle default -> [validate, initialize, generate-sources, process-sources, generate-resources, process-resources, compile, process-classes, generate-test-sources, process-test-sources, generate-test-resources, process-test-resources, test-compile, process-test-classes, test, prepare-package, package, pre-integration-test, integration-test, post-integration-test, verify, install, deploy]
+[DEBUG] Lifecycle site -> [pre-site, site, post-site, site-deploy]
+[DEBUG] Lifecycle clean -> [pre-clean, clean, post-clean]
+[DEBUG] Lifecycle default -> [validate, initialize, generate-sources, process-sources, generate-resources, process-resources, compile, process-classes, generate-test-sources, process-test-sources, generate-test-resources, process-test-resources, test-compile, process-test-classes, test, prepare-package, package, pre-integration-test, integration-test, post-integration-test, verify, install, deploy]
+[DEBUG] Lifecycle site -> [pre-site, site, post-site, site-deploy]
+[DEBUG] === PROJECT BUILD PLAN ================================================
+[DEBUG] Project:       com.example:SkyWarsBots:1.0.0
+[DEBUG] Dependencies (collect): []
+[DEBUG] Dependencies (resolve): [compile]
+[DEBUG] Repositories (dependencies): [papermc (https://repo.papermc.io/repository/maven-public/, default, releases+snapshots), codemc-nms (https://repo.codemc.org/repository/nms/, default, releases+snapshots), minecraft-libraries (https://libraries.minecraft.net/, default, releases+snapshots), central (https://repo.maven.apache.org/maven2, default, releases)]
+[DEBUG] Repositories (plugins)     : [central (https://repo.maven.apache.org/maven2, default, releases)]
+[DEBUG] -----------------------------------------------------------------------
+[DEBUG] Goal:          org.apache.maven.plugins:maven-clean-plugin:3.2.0:clean (default-clean)
+[DEBUG] Style:         Regular
+[DEBUG] Configuration: <?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <directory default-value="${project.build.directory}"/>
+  <excludeDefaultDirectories default-value="false">${maven.clean.excludeDefaultDirectories}</excludeDefaultDirectories>
+  <failOnError default-value="true">${maven.clean.failOnError}</failOnError>
+  <fast default-value="false">${maven.clean.fast}</fast>
+  <fastDir>${maven.clean.fastDir}</fastDir>
+  <fastMode default-value="background">${maven.clean.fastMode}</fastMode>
+  <followSymLinks default-value="false">${maven.clean.followSymLinks}</followSymLinks>
+  <outputDirectory default-value="${project.build.outputDirectory}"/>
+  <reportDirectory default-value="${project.build.outputDirectory}"/>
+  <retryOnError default-value="true">${maven.clean.retryOnError}</retryOnError>
+  <session default-value="${session}"/>
+  <skip default-value="false">${maven.clean.skip}</skip>
+  <testOutputDirectory default-value="${project.build.testOutputDirectory}"/>
+  <verbose>${maven.clean.verbose}</verbose>
+</configuration>
+[DEBUG] -----------------------------------------------------------------------
+[DEBUG] Goal:          org.apache.maven.plugins:maven-resources-plugin:3.3.1:resources (default-resources)
+[DEBUG] Style:         Regular
+[DEBUG] Configuration: <?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <addDefaultExcludes default-value="true"/>
+  <buildFilters default-value="${project.build.filters}"/>
+  <encoding default-value="${project.build.sourceEncoding}"/>
+  <escapeWindowsPaths default-value="true"/>
+  <fileNameFiltering default-value="false"/>
+  <includeEmptyDirs default-value="false"/>
+  <outputDirectory default-value="${project.build.outputDirectory}"/>
+  <overwrite default-value="false"/>
+  <project default-value="${project}"/>
+  <resources default-value="${project.resources}"/>
+  <session default-value="${session}"/>
+  <skip default-value="false">${maven.resources.skip}</skip>
+  <supportMultiLineFiltering default-value="false"/>
+  <useBuildFilters default-value="true"/>
+  <useDefaultDelimiters default-value="true"/>
+</configuration>
+[DEBUG] -----------------------------------------------------------------------
+[DEBUG] Goal:          org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile)
+[DEBUG] Style:         Regular
+[DEBUG] Configuration: <?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <annotationProcessorPathsUseDepMgmt default-value="false"/>
+  <basedir default-value="${basedir}"/>
+  <buildDirectory default-value="${project.build.directory}"/>
+  <compilePath default-value="${project.compileClasspathElements}"/>
+  <compileSourceRoots default-value="${project.compileSourceRoots}"/>
+  <compilerId default-value="javac">${maven.compiler.compilerId}</compilerId>
+  <compilerReuseStrategy default-value="${reuseCreated}">${maven.compiler.compilerReuseStrategy}</compilerReuseStrategy>
+  <compilerVersion>${maven.compiler.compilerVersion}</compilerVersion>
+  <createMissingPackageInfoClass default-value="true">${maven.compiler.createMissingPackageInfoClass}</createMissingPackageInfoClass>
+  <debug default-value="true">${maven.compiler.debug}</debug>
+  <debugFileName default-value="javac"/>
+  <debuglevel>${maven.compiler.debuglevel}</debuglevel>
+  <enablePreview default-value="false">${maven.compiler.enablePreview}</enablePreview>
+  <encoding default-value="${project.build.sourceEncoding}">UTF-8</encoding>
+  <executable>${maven.compiler.executable}</executable>
+  <failOnError default-value="true">${maven.compiler.failOnError}</failOnError>
+  <failOnWarning default-value="false">${maven.compiler.failOnWarning}</failOnWarning>
+  <fileExtensions default-value="class,jar"/>
+  <forceJavacCompilerUse default-value="false">${maven.compiler.forceJavacCompilerUse}</forceJavacCompilerUse>
+  <forceLegacyJavacApi default-value="false">${maven.compiler.forceLegacyJavacApi}</forceLegacyJavacApi>
+  <fork default-value="false">${maven.compiler.fork}</fork>
+  <generatedSourcesDirectory default-value="${project.build.directory}/generated-sources/annotations"/>
+  <implicit>${maven.compiler.implicit}</implicit>
+  <maxmem>${maven.compiler.maxmem}</maxmem>
+  <meminitial>${maven.compiler.meminitial}</meminitial>
+  <mojoExecution default-value="${mojoExecution}"/>
+  <optimize default-value="false">${maven.compiler.optimize}</optimize>
+  <outputDirectory default-value="${project.build.outputDirectory}">${maven.compiler.outputDirectory}</outputDirectory>
+  <outputTimestamp default-value="${project.build.outputTimestamp}"/>
+  <parameters default-value="false">${maven.compiler.parameters}</parameters>
+  <proc>${maven.compiler.proc}</proc>
+  <project default-value="${project}"/>
+  <projectArtifact default-value="${project.artifact}"/>
+  <release>${maven.compiler.release}</release>
+  <session default-value="${session}"/>
+  <showCompilationChanges default-value="false">${maven.compiler.showCompilationChanges}</showCompilationChanges>
+  <showDeprecation default-value="false">${maven.compiler.showDeprecation}</showDeprecation>
+  <showWarnings default-value="true">${maven.compiler.showWarnings}</showWarnings>
+  <skipMain>${maven.main.skip}</skipMain>
+  <skipMultiThreadWarning default-value="false">${maven.compiler.skipMultiThreadWarning}</skipMultiThreadWarning>
+  <source default-value="1.8">1.8</source>
+  <staleMillis default-value="0">${lastModGranularityMs}</staleMillis>
+  <target default-value="1.8">1.8</target>
+  <useIncrementalCompilation default-value="true">${maven.compiler.useIncrementalCompilation}</useIncrementalCompilation>
+  <verbose default-value="false">${maven.compiler.verbose}</verbose>
+</configuration>
+[DEBUG] =======================================================================
+[DEBUG] Could not find metadata org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] Skipped remote request for org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] Skipped remote request for org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] Could not find metadata org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] Skipped remote request for org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] Skipped remote request for org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] Using mirror maven-default-http-blocker (http://0.0.0.0/) for apache.snapshots (http://repository.apache.org/snapshots).
+[DEBUG] Could not find metadata net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] Skipped remote request for net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml was not found in https://repo.codemc.org/repository/nms/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of codemc-nms has elapsed or updates are forced
+[DEBUG] net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml was not found in https://oss.sonatype.org/content/repositories/snapshots during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of sonatype-nexus-snapshots has elapsed or updates are forced
+[DEBUG] Could not find metadata net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] Skipped remote request for net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml was not found in https://repo.codemc.org/repository/nms/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of codemc-nms has elapsed or updates are forced
+[DEBUG] net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] net.md-5:bungeecord-chat:1.8-SNAPSHOT/maven-metadata.xml was not found in https://oss.sonatype.org/content/repositories/snapshots during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of sonatype-nexus-snapshots has elapsed or updates are forced
+[DEBUG] Could not find metadata net.md-5:bungeecord-parent:1.8-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] Skipped remote request for net.md-5:bungeecord-parent:1.8-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] net.md-5:bungeecord-parent:1.8-SNAPSHOT/maven-metadata.xml was not found in https://repo.codemc.org/repository/nms/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of codemc-nms has elapsed or updates are forced
+[DEBUG] net.md-5:bungeecord-parent:1.8-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] net.md-5:bungeecord-parent:1.8-SNAPSHOT/maven-metadata.xml was not found in https://oss.sonatype.org/content/repositories/snapshots during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of sonatype-nexus-snapshots has elapsed or updates are forced
+[DEBUG] Could not find metadata org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml was not found in https://repo.papermc.io/repository/maven-public/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of papermc has elapsed or updates are forced
+[DEBUG] Skipped remote request for org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] Could not find metadata org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml was not found in https://repo.papermc.io/repository/maven-public/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of papermc has elapsed or updates are forced
+[DEBUG] Skipped remote request for org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] org.spigotmc:spigot:1.8.8-R0.1-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] Could not find metadata org.spigotmc:spigot-parent:dev-SNAPSHOT/maven-metadata.xml in local (C:\Users\Administrator\.m2\repository)
+[DEBUG] org.spigotmc:spigot-parent:dev-SNAPSHOT/maven-metadata.xml was not found in https://repo.papermc.io/repository/maven-public/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of papermc has elapsed or updates are forced
+[DEBUG] Skipped remote request for org.spigotmc:spigot-parent:dev-SNAPSHOT/maven-metadata.xml, locally cached metadata up-to-date
+[DEBUG] org.spigotmc:spigot-parent:dev-SNAPSHOT/maven-metadata.xml was not found in https://libraries.minecraft.net/ during a previous attempt. This failure was cached in the local repository and resolution is not be reattempted until the update interval of minecraft-libraries has elapsed or updates are forced
+[DEBUG] Using mirror maven-default-http-blocker (http://0.0.0.0/) for oracleReleases (http://download.oracle.com/maven).
+[DEBUG] Dependency collection stats {ConflictMarker.analyzeTime=424700, ConflictMarker.markTime=202800, ConflictMarker.nodeCount=25, ConflictIdSorter.graphTime=214800, ConflictIdSorter.topsortTime=168800, ConflictIdSorter.conflictIdCount=19, ConflictIdSorter.conflictIdCycleCount=0, ConflictResolver.totalTime=2163600, ConflictResolver.conflictItemCount=24, DfDependencyCollector.collectTime=96722700, DfDependencyCollector.transformTime=4338400}
+[DEBUG] com.example:SkyWarsBots:jar:1.0.0
+[DEBUG]    org.spigotmc:spigot-api:jar:1.8.8-R0.1-SNAPSHOT:provided
+[DEBUG]       commons-lang:commons-lang:jar:2.6:provided
+[DEBUG]       com.googlecode.json-simple:json-simple:jar:1.1.1:provided
+[DEBUG]          junit:junit:jar:4.10:provided
+[DEBUG]             org.hamcrest:hamcrest-core:jar:1.1:provided
+[DEBUG]       com.google.guava:guava:jar:17.0:provided
+[DEBUG]       com.google.code.gson:gson:jar:2.2.4:provided
+[DEBUG]       org.avaje:ebean:jar:2.8.1:provided
+[DEBUG]          javax.persistence:persistence-api:jar:1.0:provided
+[DEBUG]       org.yaml:snakeyaml:jar:1.15:provided
+[DEBUG]       net.md-5:bungeecord-chat:jar:1.8-SNAPSHOT:provided
+[DEBUG]    org.spigotmc:spigot:jar:1.8.8-R0.1-SNAPSHOT:provided
+[DEBUG]    com.mojang:authlib:jar:1.5.21:provided
+[DEBUG]       org.apache.commons:commons-lang3:jar:3.3.2:provided
+[DEBUG]       org.apache.logging.log4j:log4j-core:jar:2.0-beta9:provided
+[DEBUG]       commons-codec:commons-codec:jar:1.9:provided
+[DEBUG]       org.apache.logging.log4j:log4j-api:jar:2.0-beta9:provided
+[DEBUG]       com.google.code.findbugs:jsr305:jar:2.0.1:provided
+[DEBUG]       commons-io:commons-io:jar:2.4:provided
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ SkyWarsBots ---
+[DEBUG] Dependency collection stats {ConflictMarker.analyzeTime=8600, ConflictMarker.markTime=42400, ConflictMarker.nodeCount=3, ConflictIdSorter.graphTime=4000, ConflictIdSorter.topsortTime=5300, ConflictIdSorter.conflictIdCount=3, ConflictIdSorter.conflictIdCycleCount=0, ConflictResolver.totalTime=135600, ConflictResolver.conflictItemCount=3, DfDependencyCollector.collectTime=12648900, DfDependencyCollector.transformTime=204600}
+[DEBUG] org.apache.maven.plugins:maven-clean-plugin:jar:3.2.0
+[DEBUG]    org.apache.maven.shared:maven-shared-utils:jar:3.3.4:compile
+[DEBUG]       commons-io:commons-io:jar:2.6:compile
+[DEBUG] Created new class realm plugin>org.apache.maven.plugins:maven-clean-plugin:3.2.0
+[DEBUG] Importing foreign packages into class realm plugin>org.apache.maven.plugins:maven-clean-plugin:3.2.0
+[DEBUG]   Imported:  < maven.api
+[DEBUG] Populating class realm plugin>org.apache.maven.plugins:maven-clean-plugin:3.2.0
+[DEBUG]   Included: org.apache.maven.plugins:maven-clean-plugin:jar:3.2.0
+[DEBUG]   Included: org.apache.maven.shared:maven-shared-utils:jar:3.3.4
+[DEBUG]   Included: commons-io:commons-io:jar:2.6
+[DEBUG] Loading mojo org.apache.maven.plugins:maven-clean-plugin:3.2.0:clean from plugin realm ClassRealm[plugin>org.apache.maven.plugins:maven-clean-plugin:3.2.0, parent: sun.misc.Launcher$AppClassLoader@7852e922]
+[DEBUG] Configuring mojo execution 'org.apache.maven.plugins:maven-clean-plugin:3.2.0:clean:default-clean' with basic configurator -->
+[DEBUG]   (f) directory = D:\IDEA Work\SWBots\target
+[DEBUG]   (f) excludeDefaultDirectories = false
+[DEBUG]   (f) failOnError = true
+[DEBUG]   (f) fast = false
+[DEBUG]   (f) fastMode = background
+[DEBUG]   (f) followSymLinks = false
+[DEBUG]   (f) outputDirectory = D:\IDEA Work\SWBots\target\classes
+[DEBUG]   (f) reportDirectory = D:\IDEA Work\SWBots\target\classes
+[DEBUG]   (f) retryOnError = true
+[DEBUG]   (f) session = org.apache.maven.execution.MavenSession@201aa8c1
+[DEBUG]   (f) skip = false
+[DEBUG]   (f) testOutputDirectory = D:\IDEA Work\SWBots\target\test-classes
+[DEBUG] -- end configuration --
+[INFO] Deleting D:\IDEA Work\SWBots\target
+[INFO] Deleting file D:\IDEA Work\SWBots\target\maven-status\maven-compiler-plugin\compile\default-compile\inputFiles.lst
+[INFO] Deleting file D:\IDEA Work\SWBots\target\maven-status\maven-compiler-plugin\compile\default-compile\createdFiles.lst
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\maven-status\maven-compiler-plugin\compile\default-compile
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\maven-status\maven-compiler-plugin\compile
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\maven-status\maven-compiler-plugin
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\maven-status
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\generated-sources\annotations
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\generated-sources
+[INFO] Deleting file D:\IDEA Work\SWBots\target\classes\plugin.yml
+[INFO] Deleting directory D:\IDEA Work\SWBots\target\classes
+[INFO] Deleting directory D:\IDEA Work\SWBots\target
+[DEBUG] Skipping non-existing directory D:\IDEA Work\SWBots\target\classes
+[DEBUG] Skipping non-existing directory D:\IDEA Work\SWBots\target\test-classes
+[DEBUG] Skipping non-existing directory D:\IDEA Work\SWBots\target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ SkyWarsBots ---
+[DEBUG] Dependency collection stats {ConflictMarker.analyzeTime=32800, ConflictMarker.markTime=50200, ConflictMarker.nodeCount=13, ConflictIdSorter.graphTime=12200, ConflictIdSorter.topsortTime=7600, ConflictIdSorter.conflictIdCount=9, ConflictIdSorter.conflictIdCycleCount=0, ConflictResolver.totalTime=151000, ConflictResolver.conflictItemCount=13, DfDependencyCollector.collectTime=26745300, DfDependencyCollector.transformTime=266000}
+[DEBUG] org.apache.maven.plugins:maven-resources-plugin:jar:3.3.1
+[DEBUG]    org.codehaus.plexus:plexus-interpolation:jar:1.26:runtime
+[DEBUG]    org.codehaus.plexus:plexus-utils:jar:3.5.1:compile
+[DEBUG]    org.apache.maven.shared:maven-filtering:jar:3.3.1:compile
+[DEBUG]       javax.inject:javax.inject:jar:1:compile
+[DEBUG]       org.slf4j:slf4j-api:jar:1.7.36:compile
+[DEBUG]       org.sonatype.plexus:plexus-build-api:jar:0.0.7:compile
+[DEBUG]    commons-io:commons-io:jar:2.11.0:compile
+[DEBUG]    org.apache.commons:commons-lang3:jar:3.12.0:compile
+[DEBUG] Created new class realm plugin>org.apache.maven.plugins:maven-resources-plugin:3.3.1
+[DEBUG] Importing foreign packages into class realm plugin>org.apache.maven.plugins:maven-resources-plugin:3.3.1
+[DEBUG]   Imported:  < maven.api
+[DEBUG] Populating class realm plugin>org.apache.maven.plugins:maven-resources-plugin:3.3.1
+[DEBUG]   Included: org.apache.maven.plugins:maven-resources-plugin:jar:3.3.1
+[DEBUG]   Included: org.codehaus.plexus:plexus-interpolation:jar:1.26
+[DEBUG]   Included: org.codehaus.plexus:plexus-utils:jar:3.5.1
+[DEBUG]   Included: org.apache.maven.shared:maven-filtering:jar:3.3.1
+[DEBUG]   Included: org.sonatype.plexus:plexus-build-api:jar:0.0.7
+[DEBUG]   Included: commons-io:commons-io:jar:2.11.0
+[DEBUG]   Included: org.apache.commons:commons-lang3:jar:3.12.0
+[DEBUG] Loading mojo org.apache.maven.plugins:maven-resources-plugin:3.3.1:resources from plugin realm ClassRealm[plugin>org.apache.maven.plugins:maven-resources-plugin:3.3.1, parent: sun.misc.Launcher$AppClassLoader@7852e922]
+[DEBUG] Configuring mojo execution 'org.apache.maven.plugins:maven-resources-plugin:3.3.1:resources:default-resources' with basic configurator -->
+[DEBUG]   (f) addDefaultExcludes = true
+[DEBUG]   (f) buildFilters = []
+[DEBUG]   (f) encoding = UTF-8
+[DEBUG]   (f) escapeWindowsPaths = true
+[DEBUG]   (f) fileNameFiltering = false
+[DEBUG]   (s) includeEmptyDirs = false
+[DEBUG]   (s) outputDirectory = D:\IDEA Work\SWBots\target\classes
+[DEBUG]   (s) overwrite = false
+[DEBUG]   (f) project = MavenProject: com.example:SkyWarsBots:1.0.0 @ D:\IDEA Work\SWBots\pom.xml
+[DEBUG]   (s) resources = [Resource {targetPath: null, filtering: false, FileSet {directory: D:\IDEA Work\SWBots\src\main\resources, PatternSet [includes: {}, excludes: {}]}}]
+[DEBUG]   (f) session = org.apache.maven.execution.MavenSession@201aa8c1
+[DEBUG]   (f) skip = false
+[DEBUG]   (f) supportMultiLineFiltering = false
+[DEBUG]   (f) useBuildFilters = true
+[DEBUG]   (s) useDefaultDelimiters = true
+[DEBUG] -- end configuration --
+[DEBUG] properties used:
+[DEBUG] awt.toolkit: sun.awt.windows.WToolkit
+[DEBUG] classworlds.conf: D:\IDEA Work\SWBots\.tmp\maven\bin\m2.conf
+[DEBUG] env.3DVPATH: C:\AMD\Chipset_Software\Binaries\3D_V-Cache_Performance_Optimizer_Driver\
+[DEBUG] env.=D:: D:\IDEA Work\SWBots
+[DEBUG] env.=EXITCODE: 00000001
+[DEBUG] env.ADB: D:\Androidgaojitools11.1.2
+[DEBUG] env.AGENT: 1
+[DEBUG] env.ALLUSERSPROFILE: C:\ProgramData
+[DEBUG] env.APPDATA: C:\Users\Administrator\AppData\Roaming
+[DEBUG] env.AWS_PAGER: 
+[DEBUG] env.BAT_PAGER: cat
+[DEBUG] env.BUN_OPTIONS: --preload=C:\Users\Administrator\.omp\agent\cache\touch-hook\2o3rn2133ubet\_omp_preload.cjs
+[DEBUG] env.CARGO_TERM_PROGRESS_WHEN: never
+[DEBUG] env.CI: true
+[DEBUG] env.CLASSWORLDS_JAR: "D:\IDEA Work\SWBots\.tmp\maven\boot\plexus-classworlds-2.9.0.jar"
+[DEBUG] env.CLASSWORLDS_LAUNCHER: org.codehaus.plexus.classworlds.launcher.Launcher
+[DEBUG] env.CLAUDECODE: 1
+[DEBUG] env.CLOUDSDK_CORE_DISABLE_PROMPTS: 1
+[DEBUG] env.COMMONPROGRAMFILES: C:\Program Files\Common Files
+[DEBUG] env.COMMONPROGRAMFILES(X86): C:\Program Files (x86)\Common Files
+[DEBUG] env.COMMONPROGRAMW6432: C:\Program Files\Common Files
+[DEBUG] env.COMPOSER_NO_INTERACTION: 1
+[DEBUG] env.COMPUTERNAME: BF-202412281246
+[DEBUG] env.COMSPEC: C:\windows\system32\cmd.exe
+[DEBUG] env.DEBIAN_FRONTEND: noninteractive
+[DEBUG] env.DELTA_PAGER: cat
+[DEBUG] env.DRIVERDATA: C:\Windows\System32\Drivers\DriverData
+[DEBUG] env.EDITOR: true
+[DEBUG] env.ERROR_CODE: 0
+[DEBUG] env.EXEC_DIR: D:\IDEA Work\SWBots
+[DEBUG] env.FIG_TERM: 1
+[DEBUG] env.GCM_INTERACTIVE: never
+[DEBUG] env.GH_PAGER: cat
+[DEBUG] env.GH_PROMPT_DISABLED: 1
+[DEBUG] env.GIT_EDITOR: true
+[DEBUG] env.GIT_PAGER: cat
+[DEBUG] env.GIT_SEQUENCE_EDITOR: true
+[DEBUG] env.GIT_TERMINAL_PROMPT: 0
+[DEBUG] env.GLAB_PAGER: cat
+[DEBUG] env.GPG_TTY: not a tty
+[DEBUG] env.HOMEBREW_PAGER: cat
+[DEBUG] env.HOMEDRIVE: C:
+[DEBUG] env.HOMEPATH: \Users\Administrator
+[DEBUG] env.INTELLIJ IDEA COMMUNITY EDITION: D:\IntelliJ IDEA Community Edition 2024.3.1.1\bin;
+[DEBUG] env.INTELLIJ_TERMINAL_COMMAND_BLOCKS_REWORKED: 1
+[DEBUG] env.JAVACMD: D:/zulujdk8\bin\java.exe
+[DEBUG] env.JAVA_HOME: D:/zulujdk8
+[DEBUG] env.JVMCONFIG: \.mvn\jvm.config
+[DEBUG] env.LANG: C.UTF-8
+[DEBUG] env.LC_ALL: C.UTF-8
+[DEBUG] env.LESS: FRX
+[DEBUG] env.LITELOADERQQNT_PROFILE: .
+[DEBUG] env.LOCALAPPDATA: C:\Users\Administrator\AppData\Local
+[DEBUG] env.LOGONSERVER: \\BF-202412281246
+[DEBUG] env.MANPAGER: cat
+[DEBUG] env.MAVEN_CMD_LINE_ARGS: -B -ntp clean compile -X
+[DEBUG] env.MAVEN_HOME: D:\IDEA Work\SWBots\.tmp\maven
+[DEBUG] env.MAVEN_PROJECTBASEDIR: D:\IDEA Work\SWBots
+[DEBUG] env.MYSQL_PAGER: cat
+[DEBUG] env.NODE_OPTIONS: --require "C:\\Users\\Administrator\\.omp\\agent\\cache\\touch-hook\\2o3rn2133ubet\\_omp_preload.cjs"
+[DEBUG] env.NO_COLOR: 1
+[DEBUG] env.NPM_CONFIG_AUDIT: false
+[DEBUG] env.NPM_CONFIG_FUND: false
+[DEBUG] env.NPM_CONFIG_PROGRESS: false
+[DEBUG] env.NPM_CONFIG_UPDATE_NOTIFIER: false
+[DEBUG] env.NPM_CONFIG_YES: true
+[DEBUG] env.NUMBER_OF_PROCESSORS: 16
+[DEBUG] env.OMPCODE: 1
+[DEBUG] env.OMP_BASH_SESSION: 01a26839-917c-7504-9e3b-b74d627f3a0d@9748
+[DEBUG] env.ONEDRIVE: C:\Users\Administrator\OneDrive
+[DEBUG] env.OS: Windows_NT
+[DEBUG] env.PAGER: cat
+[DEBUG] env.PATH: /d/IntelliJ IDEA Community Edition 2024.3.1.1/jbr/bin:D:\jdk25\bin\;D:\jdk21\bin;D:\zulujdk8\bin\;C:\Program Files\Common Files\Oracle\Java\javapath;C:\windows\system32;C:\windows;C:\windows\System32\Wbem;C:\windows\System32\WindowsPowerShell\v1.0\;C:\windows\System32\OpenSSH\;C:\Program Files\Bandizip\;D:\jdk8\bin;C:\Program Files\dotnet\;C:\Program Files\Git\cmd;C:\Users\Administrator\AppData\Local\Programs\magpie;C:\Program Files (x86)\Common Files\Oracle\Java\javapath;D:\Git\cmd;D:\jdk8\bin;C:\Users\Administrator\AppData\Local\Microsoft\WindowsApps;D:\IntelliJ IDEA Community Edition 2024.3.1.1\bin;C:\Users\Administrator\AppData\Local\GitHubDesktop\bin;C:\Program Files (x86)\7-Zip;D:\Microsoft VS Code\bin;C:\Users\Administrator\AppData\Local\Programs\Ollama;C:\Users\Administrator\.lmstudio\bin;D:\Androidgaojitools11.1.2;C:\Users\Administrator\AppData\Local\omp;C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin
+[DEBUG] env.PATHEXT: .COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL
+[DEBUG] env.PIP_DISABLE_PIP_VERSION_CHECK: 1
+[DEBUG] env.PIP_NO_INPUT: 1
+[DEBUG] env.PI_SESSION_FILE: C:\Users\Administrator\.omp\agent\sessions\--D--IDEA Work-SWBots--\2026-12-12T03-08-52-988Z_01a26839-917c-7504-9e3b-b74d627f3a0d.jsonl
+[DEBUG] env.PI_SESSION_ID: 01a26839-917c-7504-9e3b-b74d627f3a0d
+[DEBUG] env.PI_TERMINAL_OWNER_PID: 9748
+[DEBUG] env.PI_TOOL_CALL_ID: call_00_8SvLYcOuQYIfFhkDjl8r2450
+[DEBUG] env.PI_TOUCH_ID: 389793e19bc0cc45b957f068b630e10581
+[DEBUG] env.PI_TOUCH_SOCK: \\.\pipe\omp-touch-99fccd4f46032362
+[DEBUG] env.PI_TOUCH_SYNC: 0
+[DEBUG] env.PNPM_DISABLE_SELF_UPDATE_CHECK: true
+[DEBUG] env.PNPM_UPDATE_NOTIFIER: false
+[DEBUG] env.PROCESSOR_ARCHITECTURE: AMD64
+[DEBUG] env.PROCESSOR_IDENTIFIER: AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD
+[DEBUG] env.PROCESSOR_LEVEL: 25
+[DEBUG] env.PROCESSOR_REVISION: 6102
+[DEBUG] env.PROCESS_LAUNCHED_BY_CW: 1
+[DEBUG] env.PROCESS_LAUNCHED_BY_Q: 1
+[DEBUG] env.PROGRAMDATA: C:\ProgramData
+[DEBUG] env.PROGRAMFILES: C:\Program Files
+[DEBUG] env.PROGRAMFILES(X86): C:\Program Files (x86)
+[DEBUG] env.PROGRAMW6432: C:\Program Files
+[DEBUG] env.PROMPT: $P$G
+[DEBUG] env.PSEXECUTIONPOLICYPREFERENCE: Bypass
+[DEBUG] env.PSMODULEPATH: C:\Users\Administrator\Documents\WindowsPowerShell\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\windows\system32\WindowsPowerShell\v1.0\Modules
+[DEBUG] env.PSQL_PAGER: cat
+[DEBUG] env.PUBLIC: C:\Users\Public
+[DEBUG] env.PWD: D:\IDEA Work\SWBots
+[DEBUG] env.PYTHONIOENCODING: utf-8
+[DEBUG] env.PYTHONPATH: C:\Users\Administrator\.omp\agent\cache\touch-hook\2o3rn2133ubet
+[DEBUG] env.PYTHONUTF8: 1
+[DEBUG] env.SESSIONNAME: Console
+[DEBUG] env.SHLVL: 1
+[DEBUG] env.SSH_ASKPASS: false
+[DEBUG] env.SYSTEMDRIVE: C:
+[DEBUG] env.SYSTEMD_PAGER: cat
+[DEBUG] env.SYSTEMROOT: C:\windows
+[DEBUG] env.TEMP: C:\Users\Administrator\AppData\Local\Temp
+[DEBUG] env.TERM: dumb
+[DEBUG] env.TERMINAL_EMULATOR: JetBrains-JediTerm
+[DEBUG] env.TERM_SESSION_ID: ccd35d6d-fe59-4631-9544-7c65ffb7a0fc
+[DEBUG] env.TF_INPUT: 0
+[DEBUG] env.TF_IN_AUTOMATION: 1
+[DEBUG] env.TMP: C:\Users\Administrator\AppData\Local\Temp
+[DEBUG] env.USERDOMAIN: BF-202412281246
+[DEBUG] env.USERDOMAIN_ROAMINGPROFILE: BF-202412281246
+[DEBUG] env.USERNAME: Administrator
+[DEBUG] env.USERPROFILE: C:\Users\Administrator
+[DEBUG] env.VISUAL: true
+[DEBUG] env.WDIR: D:\
+[DEBUG] env.WINDIR: C:\windows
+[DEBUG] env.YARN_ENABLE_PROGRESS_BARS: 0
+[DEBUG] env.YARN_ENABLE_TELEMETRY: 0
+[DEBUG] env.__JETBRAINS_INTELLIJ_ASK_PSREADLINE_UPDATE: true
+[DEBUG] env.__JETBRAINS_INTELLIJ_PSREADLINE__UPDATE_IDE_NAME: IntelliJ IDEA
+[DEBUG] env.__JETBRAINS_INTELLIJ_PSREADLINE__UPDATE_TEXT_LINE_1: {0} 您的 PSReadLine 模块版本({1})已过时，这可能会导致终端屏幕出现黑线的问题:
+[DEBUG] env.__JETBRAINS_INTELLIJ_PSREADLINE__UPDATE_TEXT_LINE_2: 通过运行以下命令安装最新版本: {0}
+[DEBUG] env.__JETBRAINS_INTELLIJ_PSREADLINE__UPDATE_TEXT_LINE_3: 安装完成后，打开一个新的终端标签页。
+[DEBUG] file.encoding: GBK
+[DEBUG] file.encoding.pkg: sun.io
+[DEBUG] file.separator: \
+[DEBUG] java.awt.graphicsenv: sun.awt.Win32GraphicsEnvironment
+[DEBUG] java.awt.printerjob: sun.awt.windows.WPrinterJob
+[DEBUG] java.class.path: D:\IDEA Work\SWBots\.tmp\maven\boot\plexus-classworlds-2.9.0.jar
+[DEBUG] java.class.version: 52.0
+[DEBUG] java.endorsed.dirs: D:\zulujdk8\jre\lib\endorsed
+[DEBUG] java.ext.dirs: D:\zulujdk8\jre\lib\ext;C:\windows\Sun\Java\lib\ext
+[DEBUG] java.home: D:\zulujdk8\jre
+[DEBUG] java.io.tmpdir: C:\Users\Administrator\AppData\Local\Temp\
+[DEBUG] java.library.path: D:\zulujdk8\bin;C:\windows\Sun\Java\bin;C:\windows\system32;C:\windows;/d/IntelliJ IDEA Community Edition 2024.3.1.1/jbr/bin:D:\jdk25\bin\;D:\jdk21\bin;D:\zulujdk8\bin\;C:\Program Files\Common Files\Oracle\Java\javapath;C:\windows\system32;C:\windows;C:\windows\System32\Wbem;C:\windows\System32\WindowsPowerShell\v1.0\;C:\windows\System32\OpenSSH\;C:\Program Files\Bandizip\;D:\jdk8\bin;C:\Program Files\dotnet\;C:\Program Files\Git\cmd;C:\Users\Administrator\AppData\Local\Programs\magpie;C:\Program Files (x86)\Common Files\Oracle\Java\javapath;D:\Git\cmd;D:\jdk8\bin;C:\Users\Administrator\AppData\Local\Microsoft\WindowsApps;D:\IntelliJ IDEA Community Edition 2024.3.1.1\bin;C:\Users\Administrator\AppData\Local\GitHubDesktop\bin;C:\Program Files (x86)\7-Zip;D:\Microsoft VS Code\bin;C:\Users\Administrator\AppData\Local\Programs\Ollama;C:\Users\Administrator\.lmstudio\bin;D:\Androidgaojitools11.1.2;C:\Users\Administrator\AppData\Local\omp;C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin;.
+[DEBUG] java.runtime.name: OpenJDK Runtime Environment
+[DEBUG] java.runtime.version: 1.8.0_422-b05
+[DEBUG] java.specification.maintenance.version: 5
+[DEBUG] java.specification.name: Java Platform API Specification
+[DEBUG] java.specification.vendor: Oracle Corporation
+[DEBUG] java.specification.version: 1.8
+[DEBUG] java.vendor: Azul Systems, Inc.
+[DEBUG] java.vendor.url: http://www.azul.com/
+[DEBUG] java.vendor.url.bug: http://www.azul.com/support/
+[DEBUG] java.version: 1.8.0_422
+[DEBUG] java.vm.info: mixed mode
+[DEBUG] java.vm.name: OpenJDK 64-Bit Server VM
+[DEBUG] java.vm.specification.name: Java Virtual Machine Specification
+[DEBUG] java.vm.specification.vendor: Oracle Corporation
+[DEBUG] java.vm.specification.version: 1.8
+[DEBUG] java.vm.vendor: Azul Systems, Inc.
+[DEBUG] java.vm.version: 25.422-b05
+[DEBUG] jdk.vendor.version: Zulu 8.80.0.17-CA-win64
+[DEBUG] library.jansi.path: D:\IDEA Work\SWBots\.tmp\maven\lib\jansi-native
+[DEBUG] line.separator: 
+
+[DEBUG] maven.build.timestamp: 2026-12-12T03:49:12Z
+[DEBUG] maven.build.version: Apache Maven 3.9.11 (3e54c93a704957b63ee3494413a2b544fd3d825b)
+[DEBUG] maven.compiler.source: 1.8
+[DEBUG] maven.compiler.target: 1.8
+[DEBUG] maven.conf: D:\IDEA Work\SWBots\.tmp\maven/conf
+[DEBUG] maven.home: D:\IDEA Work\SWBots\.tmp\maven
+[DEBUG] maven.multiModuleProjectDirectory: D:\IDEA Work\SWBots
+[DEBUG] maven.version: 3.9.11
+[DEBUG] os.arch: amd64
+[DEBUG] os.name: Windows 10
+[DEBUG] os.version: 10.0
+[DEBUG] path.separator: ;
+[DEBUG] project.baseUri: file:/D:/IDEA%20Work/SWBots/
+[DEBUG] project.build.sourceEncoding: UTF-8
+[DEBUG] sun.arch.data.model: 64
+[DEBUG] sun.boot.class.path: D:\zulujdk8\jre\lib\resources.jar;D:\zulujdk8\jre\lib\rt.jar;D:\zulujdk8\jre\lib\sunrsasign.jar;D:\zulujdk8\jre\lib\jsse.jar;D:\zulujdk8\jre\lib\jce.jar;D:\zulujdk8\jre\lib\charsets.jar;D:\zulujdk8\jre\lib\jfr.jar;D:\zulujdk8\jre\lib\cat.jar;D:\zulujdk8\jre\classes
+[DEBUG] sun.boot.library.path: D:\zulujdk8\jre\bin
+[DEBUG] sun.cpu.endian: little
+[DEBUG] sun.cpu.isalist: amd64
+[DEBUG] sun.desktop: windows
+[DEBUG] sun.io.unicode.encoding: UnicodeLittle
+[DEBUG] sun.java.command: org.codehaus.plexus.classworlds.launcher.Launcher -B -ntp clean compile -X
+[DEBUG] sun.java.launcher: SUN_STANDARD
+[DEBUG] sun.jnu.encoding: GBK
+[DEBUG] sun.management.compiler: HotSpot 64-Bit Tiered Compilers
+[DEBUG] sun.os.patch.level: 
+[DEBUG] user.country: CN
+[DEBUG] user.dir: D:\IDEA Work\SWBots
+[DEBUG] user.home: C:\Users\Administrator
+[DEBUG] user.language: zh
+[DEBUG] user.name: Administrator
+[DEBUG] user.script: 
+[DEBUG] user.timezone: 
+[DEBUG] user.variant: 
+[DEBUG] Using 'UTF-8' encoding to copy filtered resources.
+[DEBUG] Using 'UTF-8' encoding to copy filtered properties files.
+[DEBUG] resource with targetPath null
+directory D:\IDEA Work\SWBots\src\main\resources
+excludes []
+includes []
+[DEBUG] ignoreDelta true
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[DEBUG] Copying file plugin.yml
+[DEBUG] file plugin.yml has a filtered file extension
+[DEBUG] Using 'UTF-8' encoding to copy filtered resource 'plugin.yml'.
+[DEBUG] copy D:\IDEA Work\SWBots\src\main\resources\plugin.yml to D:\IDEA Work\SWBots\target\classes\plugin.yml
+[DEBUG] no user filter components
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ SkyWarsBots ---
+[DEBUG] Dependency collection stats {ConflictMarker.analyzeTime=34900, ConflictMarker.markTime=48100, ConflictMarker.nodeCount=22, ConflictIdSorter.graphTime=12700, ConflictIdSorter.topsortTime=8600, ConflictIdSorter.conflictIdCount=14, ConflictIdSorter.conflictIdCycleCount=0, ConflictResolver.totalTime=244500, ConflictResolver.conflictItemCount=22, DfDependencyCollector.collectTime=29391900, DfDependencyCollector.transformTime=360500}
+[DEBUG] org.apache.maven.plugins:maven-compiler-plugin:jar:3.13.0
+[DEBUG]    org.apache.maven.shared:maven-shared-utils:jar:3.4.2:compile
+[DEBUG]       org.slf4j:slf4j-api:jar:1.7.36:compile
+[DEBUG]       commons-io:commons-io:jar:2.11.0:compile
+[DEBUG]    org.apache.maven.shared:maven-shared-incremental:jar:1.1:compile
+[DEBUG]    org.codehaus.plexus:plexus-java:jar:1.2.0:compile
+[DEBUG]       org.ow2.asm:asm:jar:9.6:compile
+[DEBUG]       com.thoughtworks.qdox:qdox:jar:2.0.3:compile
+[DEBUG]    org.codehaus.plexus:plexus-compiler-api:jar:2.15.0:compile
+[DEBUG]    org.codehaus.plexus:plexus-compiler-manager:jar:2.15.0:compile
+[DEBUG]       javax.inject:javax.inject:jar:1:compile
+[DEBUG]       org.codehaus.plexus:plexus-xml:jar:3.0.0:compile (version managed from default)
+[DEBUG]    org.codehaus.plexus:plexus-compiler-javac:jar:2.15.0:runtime
+[DEBUG]    org.codehaus.plexus:plexus-utils:jar:4.0.0:compile
+[DEBUG] Created new class realm plugin>org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+[DEBUG] Importing foreign packages into class realm plugin>org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+[DEBUG]   Imported:  < maven.api
+[DEBUG] Populating class realm plugin>org.apache.maven.plugins:maven-compiler-plugin:3.13.0
+[DEBUG]   Included: org.apache.maven.plugins:maven-compiler-plugin:jar:3.13.0
+[DEBUG]   Included: org.apache.maven.shared:maven-shared-utils:jar:3.4.2
+[DEBUG]   Included: commons-io:commons-io:jar:2.11.0
+[DEBUG]   Included: org.apache.maven.shared:maven-shared-incremental:jar:1.1
+[DEBUG]   Included: org.codehaus.plexus:plexus-java:jar:1.2.0
+[DEBUG]   Included: org.ow2.asm:asm:jar:9.6
+[DEBUG]   Included: com.thoughtworks.qdox:qdox:jar:2.0.3
+[DEBUG]   Included: org.codehaus.plexus:plexus-compiler-api:jar:2.15.0
+[DEBUG]   Included: org.codehaus.plexus:plexus-compiler-manager:jar:2.15.0
+[DEBUG]   Included: org.codehaus.plexus:plexus-xml:jar:3.0.0
+[DEBUG]   Included: org.codehaus.plexus:plexus-compiler-javac:jar:2.15.0
+[DEBUG]   Included: org.codehaus.plexus:plexus-utils:jar:4.0.0
+[DEBUG] Loading mojo org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile from plugin realm ClassRealm[plugin>org.apache.maven.plugins:maven-compiler-plugin:3.13.0, parent: sun.misc.Launcher$AppClassLoader@7852e922]
+[DEBUG] Configuring mojo execution 'org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile:default-compile' with basic configurator -->
+[DEBUG]   (f) annotationProcessorPathsUseDepMgmt = false
+[DEBUG]   (f) basedir = D:\IDEA Work\SWBots
+[DEBUG]   (f) buildDirectory = D:\IDEA Work\SWBots\target
+[DEBUG]   (f) compilePath = [D:\IDEA Work\SWBots\target\classes, C:\Users\Administrator\.m2\repository\org\spigotmc\spigot-api\1.8.8-R0.1-SNAPSHOT\spigot-api-1.8.8-R0.1-SNAPSHOT.jar, C:\Users\Administrator\.m2\repository\commons-lang\commons-lang\2.6\commons-lang-2.6.jar, C:\Users\Administrator\.m2\repository\com\googlecode\json-simple\json-simple\1.1.1\json-simple-1.1.1.jar, C:\Users\Administrator\.m2\repository\junit\junit\4.10\junit-4.10.jar, C:\Users\Administrator\.m2\repository\org\hamcrest\hamcrest-core\1.1\hamcrest-core-1.1.jar, C:\Users\Administrator\.m2\repository\com\google\guava\guava\17.0\guava-17.0.jar, C:\Users\Administrator\.m2\repository\com\google\code\gson\gson\2.2.4\gson-2.2.4.jar, C:\Users\Administrator\.m2\repository\org\avaje\ebean\2.8.1\ebean-2.8.1.jar, C:\Users\Administrator\.m2\repository\javax\persistence\persistence-api\1.0\persistence-api-1.0.jar, C:\Users\Administrator\.m2\repository\org\yaml\snakeyaml\1.15\snakeyaml-1.15.jar, C:\Users\Administrator\.m2\repository\net\md-5\bungeecord-chat\1.8-SNAPSHOT\bungeecord-chat-1.8-SNAPSHOT.jar, C:\Users\Administrator\.m2\repository\org\spigotmc\spigot\1.8.8-R0.1-SNAPSHOT\spigot-1.8.8-R0.1-SNAPSHOT.jar, C:\Users\Administrator\.m2\repository\com\mojang\authlib\1.5.21\authlib-1.5.21.jar, C:\Users\Administrator\.m2\repository\org\apache\commons\commons-lang3\3.3.2\commons-lang3-3.3.2.jar, C:\Users\Administrator\.m2\repository\org\apache\logging\log4j\log4j-core\2.0-beta9\log4j-core-2.0-beta9.jar, C:\Users\Administrator\.m2\repository\commons-codec\commons-codec\1.9\commons-codec-1.9.jar, C:\Users\Administrator\.m2\repository\org\apache\logging\log4j\log4j-api\2.0-beta9\log4j-api-2.0-beta9.jar, C:\Users\Administrator\.m2\repository\com\google\code\findbugs\jsr305\2.0.1\jsr305-2.0.1.jar, C:\Users\Administrator\.m2\repository\commons-io\commons-io\2.4\commons-io-2.4.jar]
+[DEBUG]   (f) compileSourceRoots = [D:\IDEA Work\SWBots\src\main\java]
+[DEBUG]   (f) compilerId = javac
+[DEBUG]   (f) createMissingPackageInfoClass = true
+[DEBUG]   (f) debug = true
+[DEBUG]   (f) debugFileName = javac
+[DEBUG]   (f) enablePreview = false
+[DEBUG]   (f) encoding = UTF-8
+[DEBUG]   (f) failOnError = true
+[DEBUG]   (f) failOnWarning = false
+[DEBUG]   (f) fileExtensions = [jar, class]
+[DEBUG]   (f) forceJavacCompilerUse = false
+[DEBUG]   (f) forceLegacyJavacApi = false
+[DEBUG]   (f) fork = false
+[DEBUG]   (f) generatedSourcesDirectory = D:\IDEA Work\SWBots\target\generated-sources\annotations
+[DEBUG]   (f) mojoExecution = org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile {execution: default-compile}
+[DEBUG]   (f) optimize = false
+[DEBUG]   (f) outputDirectory = D:\IDEA Work\SWBots\target\classes
+[DEBUG]   (f) parameters = false
+[DEBUG]   (f) project = MavenProject: com.example:SkyWarsBots:1.0.0 @ D:\IDEA Work\SWBots\pom.xml
+[DEBUG]   (f) projectArtifact = com.example:SkyWarsBots:jar:1.0.0
+[DEBUG]   (f) session = org.apache.maven.execution.MavenSession@201aa8c1
+[DEBUG]   (f) showCompilationChanges = false
+[DEBUG]   (f) showDeprecation = false
+[DEBUG]   (f) showWarnings = true
+[DEBUG]   (f) skipMultiThreadWarning = false
+[DEBUG]   (f) source = 1.8
+[DEBUG]   (f) staleMillis = 0
+[DEBUG]   (s) target = 1.8
+[DEBUG]   (f) useIncrementalCompilation = true
+[DEBUG]   (f) verbose = false
+[DEBUG] -- end configuration --
+[DEBUG] Using compiler 'javac'.
+[DEBUG] Adding D:\IDEA Work\SWBots\target\generated-sources\annotations to compile source roots:
+  D:\IDEA Work\SWBots\src\main\java
+[DEBUG] New compile source roots:
+  D:\IDEA Work\SWBots\src\main\java
+  D:\IDEA Work\SWBots\target\generated-sources\annotations
+[DEBUG] CompilerReuseStrategy: reuseCreated
+[DEBUG] useIncrementalCompilation enabled
+[INFO] 	Stale source detected: D:\IDEA Work\SWBots\src\main\java\com\example\swbots\HSkyWarsHook.java
+[INFO] 	Stale source detected: D:\IDEA Work\SWBots\src\main\java\com\example\swbots\Bot.java
+[INFO] 	Stale source detected: D:\IDEA Work\SWBots\src\main\java\com\example\swbots\BotCommand.java
+[INFO] 	Stale source detected: D:\IDEA Work\SWBots\src\main\java\com\example\swbots\BotManager.java
+[INFO] 	Stale source detected: D:\IDEA Work\SWBots\src\main\java\com\example\swbots\SkyWarsBots.java
+[INFO] 	Stale source detected: D:\IDEA Work\SWBots\src\main\java\com\example\swbots\FakePlayerFactory.java
+[INFO] 	Input tree files (+): D:\IDEA Work\SWBots\src\main\java\com\example\swbots\Bot.java
+[INFO] 	Input tree files (+): D:\IDEA Work\SWBots\src\main\java\com\example\swbots\BotCommand.java
+[INFO] 	Input tree files (+): D:\IDEA Work\SWBots\src\main\java\com\example\swbots\BotManager.java
+[INFO] 	Input tree files (+): D:\IDEA Work\SWBots\src\main\java\com\example\swbots\FakePlayerFactory.java
+[INFO] 	Input tree files (+): D:\IDEA Work\SWBots\src\main\java\com\example\swbots\HSkyWarsHook.java
+[INFO] 	Input tree files (+): D:\IDEA Work\SWBots\src\main\java\com\example\swbots\SkyWarsBots.java
+[INFO] Recompiling the module because of changed source code.
+[DEBUG] Classpath:
+[DEBUG]  D:\IDEA Work\SWBots\target\classes
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\spigotmc\spigot-api\1.8.8-R0.1-SNAPSHOT\spigot-api-1.8.8-R0.1-SNAPSHOT.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\commons-lang\commons-lang\2.6\commons-lang-2.6.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\com\googlecode\json-simple\json-simple\1.1.1\json-simple-1.1.1.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\junit\junit\4.10\junit-4.10.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\hamcrest\hamcrest-core\1.1\hamcrest-core-1.1.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\com\google\guava\guava\17.0\guava-17.0.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\com\google\code\gson\gson\2.2.4\gson-2.2.4.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\avaje\ebean\2.8.1\ebean-2.8.1.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\javax\persistence\persistence-api\1.0\persistence-api-1.0.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\yaml\snakeyaml\1.15\snakeyaml-1.15.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\net\md-5\bungeecord-chat\1.8-SNAPSHOT\bungeecord-chat-1.8-SNAPSHOT.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\spigotmc\spigot\1.8.8-R0.1-SNAPSHOT\spigot-1.8.8-R0.1-SNAPSHOT.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\com\mojang\authlib\1.5.21\authlib-1.5.21.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\apache\commons\commons-lang3\3.3.2\commons-lang3-3.3.2.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\apache\logging\log4j\log4j-core\2.0-beta9\log4j-core-2.0-beta9.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\commons-codec\commons-codec\1.9\commons-codec-1.9.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\org\apache\logging\log4j\log4j-api\2.0-beta9\log4j-api-2.0-beta9.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\com\google\code\findbugs\jsr305\2.0.1\jsr305-2.0.1.jar
+[DEBUG]  C:\Users\Administrator\.m2\repository\commons-io\commons-io\2.4\commons-io-2.4.jar
+[DEBUG] Source roots:
+[DEBUG]  D:\IDEA Work\SWBots\src\main\java
+[DEBUG]  D:\IDEA Work\SWBots\target\generated-sources\annotations
+[DEBUG] Command line options:
+[DEBUG] -d D:\IDEA Work\SWBots\target\classes -classpath D:\IDEA Work\SWBots\target\classes;C:\Users\Administrator\.m2\repository\org\spigotmc\spigot-api\1.8.8-R0.1-SNAPSHOT\spigot-api-1.8.8-R0.1-SNAPSHOT.jar;C:\Users\Administrator\.m2\repository\commons-lang\commons-lang\2.6\commons-lang-2.6.jar;C:\Users\Administrator\.m2\repository\com\googlecode\json-simple\json-simple\1.1.1\json-simple-1.1.1.jar;C:\Users\Administrator\.m2\repository\junit\junit\4.10\junit-4.10.jar;C:\Users\Administrator\.m2\repository\org\hamcrest\hamcrest-core\1.1\hamcrest-core-1.1.jar;C:\Users\Administrator\.m2\repository\com\google\guava\guava\17.0\guava-17.0.jar;C:\Users\Administrator\.m2\repository\com\google\code\gson\gson\2.2.4\gson-2.2.4.jar;C:\Users\Administrator\.m2\repository\org\avaje\ebean\2.8.1\ebean-2.8.1.jar;C:\Users\Administrator\.m2\repository\javax\persistence\persistence-api\1.0\persistence-api-1.0.jar;C:\Users\Administrator\.m2\repository\org\yaml\snakeyaml\1.15\snakeyaml-1.15.jar;C:\Users\Administrator\.m2\repository\net\md-5\bungeecord-chat\1.8-SNAPSHOT\bungeecord-chat-1.8-SNAPSHOT.jar;C:\Users\Administrator\.m2\repository\org\spigotmc\spigot\1.8.8-R0.1-SNAPSHOT\spigot-1.8.8-R0.1-SNAPSHOT.jar;C:\Users\Administrator\.m2\repository\com\mojang\authlib\1.5.21\authlib-1.5.21.jar;C:\Users\Administrator\.m2\repository\org\apache\commons\commons-lang3\3.3.2\commons-lang3-3.3.2.jar;C:\Users\Administrator\.m2\repository\org\apache\logging\log4j\log4j-core\2.0-beta9\log4j-core-2.0-beta9.jar;C:\Users\Administrator\.m2\repository\commons-codec\commons-codec\1.9\commons-codec-1.9.jar;C:\Users\Administrator\.m2\repository\org\apache\logging\log4j\log4j-api\2.0-beta9\log4j-api-2.0-beta9.jar;C:\Users\Administrator\.m2\repository\com\google\code\findbugs\jsr305\2.0.1\jsr305-2.0.1.jar;C:\Users\Administrator\.m2\repository\commons-io\commons-io\2.4\commons-io-2.4.jar; -sourcepath D:\IDEA Work\SWBots\src\main\java;D:\IDEA Work\SWBots\target\generated-sources\annotations; -s D:\IDEA Work\SWBots\target\generated-sources\annotations -g -target 1.8 -source 1.8 -encoding UTF-8 -XDuseUnsharedTable=true
+[DEBUG] incrementalBuildHelper#beforeRebuildExecution
+[INFO] Compiling 6 source files with javac [debug target 1.8] to target\classes
+[DEBUG] incrementalBuildHelper#afterRebuildExecution
+[INFO] -------------------------------------------------------------
+[ERROR] COMPILATION ERROR : 
+[INFO] -------------------------------------------------------------
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[5,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[6,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[7,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[8,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[3,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[388,74] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[203,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[371,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[491,27] 找不到符号
+  符号:   类 PacketPlayOutAnimation
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[649,23] 找不到符号
+  符号:   类 PacketPlayOutEntityEquipment
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[658,9] 找不到符号
+  符号:   类 PlayerConnection
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[659,35] 找不到符号
+  符号:   类 PacketPlayOutPlayerInfo
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[660,40] 程序包PacketPlayOutPlayerInfo不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[662,39] 找不到符号
+  符号:   类 PacketPlayOutEntityEquipment
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[245,9] 找不到符号
+  符号:   类 EntityPlayer
+  位置: 类 com.example.swbots.BotManager
+[INFO] 15 errors 
+[INFO] -------------------------------------------------------------
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.822 s
+[INFO] Finished at: 2026-12-12T11:49:12+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project SkyWarsBots: Compilation failure: Compilation failure: 
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[5,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[6,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[7,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[8,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[3,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[388,74] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[203,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[371,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[491,27] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutAnimation
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[649,23] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutEntityEquipment
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[658,9] 找不到符号
+[ERROR]   符号:   类 PlayerConnection
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[659,35] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutPlayerInfo
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[660,40] 程序包PacketPlayOutPlayerInfo不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[662,39] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutEntityEquipment
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[245,9] 找不到符号
+[ERROR]   符号:   类 EntityPlayer
+[ERROR]   位置: 类 com.example.swbots.BotManager
+[ERROR] -> [Help 1]
+org.apache.maven.lifecycle.LifecycleExecutionException: Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project SkyWarsBots: Compilation failure
+    at org.apache.maven.lifecycle.internal.MojoExecutor.doExecute2 (MojoExecutor.java:333)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.doExecute (MojoExecutor.java:316)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.execute (MojoExecutor.java:212)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.execute (MojoExecutor.java:174)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.access$000 (MojoExecutor.java:75)
+    at org.apache.maven.lifecycle.internal.MojoExecutor$1.run (MojoExecutor.java:162)
+    at org.apache.maven.plugin.DefaultMojosExecutionStrategy.execute (DefaultMojosExecutionStrategy.java:39)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.execute (MojoExecutor.java:159)
+    at org.apache.maven.lifecycle.internal.LifecycleModuleBuilder.buildProject (LifecycleModuleBuilder.java:105)
+    at org.apache.maven.lifecycle.internal.LifecycleModuleBuilder.buildProject (LifecycleModuleBuilder.java:73)
+    at org.apache.maven.lifecycle.internal.builder.singlethreaded.SingleThreadedBuilder.build (SingleThreadedBuilder.java:53)
+    at org.apache.maven.lifecycle.internal.LifecycleStarter.execute (LifecycleStarter.java:118)
+    at org.apache.maven.DefaultMaven.doExecute (DefaultMaven.java:261)
+    at org.apache.maven.DefaultMaven.doExecute (DefaultMaven.java:173)
+    at org.apache.maven.DefaultMaven.execute (DefaultMaven.java:101)
+    at org.apache.maven.cli.MavenCli.execute (MavenCli.java:906)
+    at org.apache.maven.cli.MavenCli.doMain (MavenCli.java:283)
+    at org.apache.maven.cli.MavenCli.main (MavenCli.java:206)
+    at sun.reflect.NativeMethodAccessorImpl.invoke0 (Native Method)
+    at sun.reflect.NativeMethodAccessorImpl.invoke (NativeMethodAccessorImpl.java:62)
+    at sun.reflect.DelegatingMethodAccessorImpl.invoke (DelegatingMethodAccessorImpl.java:43)
+    at java.lang.reflect.Method.invoke (Method.java:498)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.launchEnhanced (Launcher.java:255)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.launch (Launcher.java:201)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.mainWithExitCode (Launcher.java:361)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.main (Launcher.java:314)
+Caused by: org.apache.maven.plugin.compiler.CompilationFailureException: Compilation failure
+    at org.apache.maven.plugin.compiler.AbstractCompilerMojo.execute (AbstractCompilerMojo.java:1309)
+    at org.apache.maven.plugin.compiler.CompilerMojo.execute (CompilerMojo.java:215)
+    at org.apache.maven.plugin.DefaultBuildPluginManager.executeMojo (DefaultBuildPluginManager.java:126)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.doExecute2 (MojoExecutor.java:328)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.doExecute (MojoExecutor.java:316)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.execute (MojoExecutor.java:212)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.execute (MojoExecutor.java:174)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.access$000 (MojoExecutor.java:75)
+    at org.apache.maven.lifecycle.internal.MojoExecutor$1.run (MojoExecutor.java:162)
+    at org.apache.maven.plugin.DefaultMojosExecutionStrategy.execute (DefaultMojosExecutionStrategy.java:39)
+    at org.apache.maven.lifecycle.internal.MojoExecutor.execute (MojoExecutor.java:159)
+    at org.apache.maven.lifecycle.internal.LifecycleModuleBuilder.buildProject (LifecycleModuleBuilder.java:105)
+    at org.apache.maven.lifecycle.internal.LifecycleModuleBuilder.buildProject (LifecycleModuleBuilder.java:73)
+    at org.apache.maven.lifecycle.internal.builder.singlethreaded.SingleThreadedBuilder.build (SingleThreadedBuilder.java:53)
+    at org.apache.maven.lifecycle.internal.LifecycleStarter.execute (LifecycleStarter.java:118)
+    at org.apache.maven.DefaultMaven.doExecute (DefaultMaven.java:261)
+    at org.apache.maven.DefaultMaven.doExecute (DefaultMaven.java:173)
+    at org.apache.maven.DefaultMaven.execute (DefaultMaven.java:101)
+    at org.apache.maven.cli.MavenCli.execute (MavenCli.java:906)
+    at org.apache.maven.cli.MavenCli.doMain (MavenCli.java:283)
+    at org.apache.maven.cli.MavenCli.main (MavenCli.java:206)
+    at sun.reflect.NativeMethodAccessorImpl.invoke0 (Native Method)
+    at sun.reflect.NativeMethodAccessorImpl.invoke (NativeMethodAccessorImpl.java:62)
+    at sun.reflect.DelegatingMethodAccessorImpl.invoke (DelegatingMethodAccessorImpl.java:43)
+    at java.lang.reflect.Method.invoke (Method.java:498)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.launchEnhanced (Launcher.java:255)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.launch (Launcher.java:201)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.mainWithExitCode (Launcher.java:361)
+    at org.codehaus.plexus.classworlds.launcher.Launcher.main (Launcher.java:314)
+[ERROR] 
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+[DEBUG] Shutting down adapter factory; available factories [file-lock, rwlock-local, semaphore-local, noop]; available name mappers [discriminating, file-gav, file-hgav, file-static, gav, static]
+[DEBUG] Shutting down 'file-lock' factory
+[DEBUG] Shutting down 'rwlock-local' factory
+[DEBUG] Shutting down 'semaphore-local' factory
+[DEBUG] Shutting down 'noop' factory

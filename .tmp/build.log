@@ -1,0 +1,89 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< com.example:SkyWarsBots >-----------------------
+[INFO] Building SkyWarsBots 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ SkyWarsBots ---
+[INFO] Deleting D:\IDEA Work\SWBots\target
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ SkyWarsBots ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ SkyWarsBots ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 6 source files with javac [debug target 1.8] to target\classes
+[INFO] -------------------------------------------------------------
+[ERROR] COMPILATION ERROR : 
+[INFO] -------------------------------------------------------------
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[5,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[6,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[7,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[8,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[3,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[388,74] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[203,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[371,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[491,27] 找不到符号
+  符号:   类 PacketPlayOutAnimation
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[649,23] 找不到符号
+  符号:   类 PacketPlayOutEntityEquipment
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[658,9] 找不到符号
+  符号:   类 PlayerConnection
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[659,35] 找不到符号
+  符号:   类 PacketPlayOutPlayerInfo
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[660,40] 程序包PacketPlayOutPlayerInfo不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[662,39] 找不到符号
+  符号:   类 PacketPlayOutEntityEquipment
+  位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[245,9] 找不到符号
+  符号:   类 EntityPlayer
+  位置: 类 com.example.swbots.BotManager
+[INFO] 15 errors 
+[INFO] -------------------------------------------------------------
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.108 s
+[INFO] Finished at: 2026-12-12T11:48:51+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project SkyWarsBots: Compilation failure: Compilation failure: 
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[5,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[6,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[7,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[8,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[3,36] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[388,74] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[203,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[371,37] 程序包net.minecraft.server.v1_8_r3不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[491,27] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutAnimation
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[649,23] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutEntityEquipment
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[658,9] 找不到符号
+[ERROR]   符号:   类 PlayerConnection
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[659,35] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutPlayerInfo
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[660,40] 程序包PacketPlayOutPlayerInfo不存在
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/Bot.java:[662,39] 找不到符号
+[ERROR]   符号:   类 PacketPlayOutEntityEquipment
+[ERROR]   位置: 类 com.example.swbots.Bot
+[ERROR] /D:/IDEA Work/SWBots/src/main/java/com/example/swbots/BotManager.java:[245,9] 找不到符号
+[ERROR]   符号:   类 EntityPlayer
+[ERROR]   位置: 类 com.example.swbots.BotManager
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

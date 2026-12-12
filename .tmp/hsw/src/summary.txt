@@ -1,0 +1,41 @@
+Summary for E:/minecraftserver/HYTsw/HSkywars_Solo/plugins/[DL]-HSkyWars-2.0.7.jar
+Decompiled with CFR 0.152
+
+
+com.axeelheaven.hskywars.database.types.SQLite
+----------------------------
+
+run()
+  Loose catch block
+exist(java.util.UUID )
+  Loose catch block
+  WARNING - bad return control flow
+save(com.axeelheaven.hskywars.database.HData )
+  Loose catch block
+
+
+com.axeelheaven.hskywars.util.spigot.Metrics
+----------------------------
+
+sendData(org.bukkit.plugin.Plugin com.google.gson.JsonObject )
+  Loose catch block
+
+
+com.axeelheaven.hskywars.custom.items.ItemBuilder
+----------------------------
+
+onInteract(org.bukkit.entity.Player )
+  Unable to fully structure code
+
+
+com.axeelheaven.hskywars.database.types.MySQL
+----------------------------
+
+exist(java.util.UUID )
+  Loose catch block
+createTables()
+  Loose catch block
+run()
+  Loose catch block
+save(com.axeelheaven.hskywars.database.HData )
+  Loose catch block

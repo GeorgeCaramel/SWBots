@@ -1,0 +1,14 @@
+name: SkyWarsBots
+version: 1.0.0
+main: com.example.swbots.SkyWarsBots
+author: You
+softdepend:
+  - HSkyWars
+commands:
+  swbots:
+    description: 控制 SkyWars 假人
+    usage: /swbots <full|clear|list>
+    permission: swbots.admin
+permissions:
+  swbots.admin:
+    default: op

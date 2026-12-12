@@ -1,0 +1,15 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< com.example:SkyWarsBots >-----------------------
+[INFO] Building SkyWarsBots 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- dependency:3.7.0:build-classpath (default-cli) @ SkyWarsBots ---
+[INFO] Wrote classpath file 'D:\IDEA Work\SWBots\.tmp\cp.txt'.
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  5.854 s
+[INFO] Finished at: 2026-12-12T11:49:06+08:00
+[INFO] ------------------------------------------------------------------------
