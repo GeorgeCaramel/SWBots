@@ -18,6 +18,10 @@ auto-refill-on-quit: true
 # 真实玩家退出后延迟多少 tick 再检查是否需要补位。
 refill-delay-ticks: 60
 
-# true : Bot 使用不消耗的方块搭路（默认）。
-# false: Bot 消耗从箱子拾取的方块搭路，方块耗尽后不再搭路（更贴近真实玩家）。
-infinite-bridge-blocks: true
+# true : Bot 使用不消耗的方块搭路。
+# false: Bot 必须先从箱子拾取方块才能搭路，耗尽后不再搭路（默认，更贴近真实玩家）。
+infinite-bridge-blocks: false
+
+# 已集齐基础装备（武器+护甲）的 Bot 在每次行动决策时的主动寻战概率。
+# 0.10 即约 10%；设为 0 可关闭主动寻战。
+hunt-chance: 0.10

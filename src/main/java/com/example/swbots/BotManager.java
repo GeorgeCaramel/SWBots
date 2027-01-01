@@ -9,9 +9,12 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.entity.Projectile;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -196,6 +199,42 @@ public final class BotManager implements Listener {
                         + "。可重新执行 /swbots full。");
             }
         }
+    }
+
+    /**
+     * Something damaged a bot: apply vanilla-style knockback. NMS knockback
+     * for player entities only reaches real clients through a velocity
+     * packet, which fake players do not have - without this, bots would
+     * never visibly take knockback.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onBotDamaged(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player)) {
+            return;
+        }
+        Bot bot = findBot(((Player) event.getEntity()).getName());
+        if (bot == null || !bot.isAlive()) {
+            return;
+        }
+        Vector direction;
+        if (event.getDamager() instanceof Projectile) {
+            direction = ((Projectile) event.getDamager()).getVelocity().clone();
+        } else {
+            Location damagerLocation = event.getDamager().getLocation();
+            direction = bot.getLocation().toVector().subtract(
+                    new Vector(damagerLocation.getX(), damagerLocation.getY(),
+                            damagerLocation.getZ()));
+        }
+        direction.setY(0.0D);
+        double length = direction.length();
+        if (length < 0.001D) {
+            direction = new Vector(random.nextDouble() - 0.5D, 0.0D,
+                    random.nextDouble() - 0.5D);
+            length = direction.length();
+        }
+        double strength = 0.45D;
+        bot.applyKnockback(direction.getX() / length * strength, 0.4D,
+                direction.getZ() / length * strength);
     }
 
     private void tickAll() {
