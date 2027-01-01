@@ -1,5 +1,7 @@
 package com.example.swbots;
 
+import com.utils.BlockUtils;
+import com.utils.LocationUtils;
 import net.minecraft.server.v1_8_R3.DamageSource;
 import net.minecraft.server.v1_8_R3.EntityEgg;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
@@ -19,12 +21,16 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.Chest;
 import org.bukkit.craftbukkit.v1_8_R3.CraftWorld;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
@@ -70,7 +76,7 @@ public final class Bot {
     private static final double ATTACK_RANGE_SQUARED = 3.4D * 3.4D;
     private static final double PROJECTILE_MIN_RANGE_SQUARED = 4.5D * 4.5D;
     private static final double PROJECTILE_MAX_RANGE_SQUARED = 14.0D * 14.0D;
-    private static final double CHEST_SCAN_RANGE_SQUARED = 12.0D * 12.0D;
+    private static final double CHEST_SCAN_RANGE_SQUARED = 7.0D * 7.0D;
     private static final double CHEST_OPEN_RANGE_SQUARED = 1.6D * 1.6D;
     private static final int ATTACK_INTERVAL = 10;
     /** Portion of melee swings that deliberately miss (fair, human-like). */
@@ -81,7 +87,16 @@ public final class Bot {
     private static final int PROJECTILE_INTERVAL = 30;
     private static final int CHEST_SCAN_INTERVAL = 10;
     /** Block radius of the chest scan around the bot. */
-    private static final int CHEST_SCAN_RANGE = 16;
+    private static final int CHEST_SCAN_RANGE = 7;
+    /** Within ~4 blocks a bot prefers its sword; farther it keeps it away. */
+    private static final double SWORD_ENGAGE_RANGE_SQUARED = 4.0D * 4.0D;
+    /** Opening stage: at most this many bots may rush a nearby player. */
+    private static final int EARLY_AGGRO_MAX_BOTS = 2;
+    private static final double EARLY_AGGRO_CHANCE = 0.10D;
+    private static final int EARLY_AGGRO_WINDOW_TICKS = 600;
+    private static final double EARLY_AGGRO_RANGE_SQUARED = 6.0D * 6.0D;
+    /** Blocks needed before the bot commits to bridging to the mid island. */
+    private static final int MIN_BRIDGE_BLOCKS = 16;
     /** Ticks a chest stays ignored after the bot fails to reach it twice. */
     private static final int CHEST_IGNORE_TICKS = 1200;
     // Visible chest interaction: face -> open lid -> take -> close lid.
@@ -130,8 +145,19 @@ public final class Bot {
     private final Map<String, Integer> ignoredChests = new HashMap<String, Integer>();
     private String combatTargetName;
     private int reactionTicks;
+    // Staged, randomized loot actions: {slot, kind} (0 equip, 1 block, 2 projectile, 3 food).
+    private java.util.List<int[]> takePlan;
+    private int takePlanIndex;
+    private int takeActionDelay;
+    private int takeCount;
+    private InventoryView openChestView;
     private Location bridgeGoal;
     private Location wanderGoal;
+    /** Perpendicular waypoint used to walk around obstacles en route. */
+    private Location detourGoal;
+    private int detourTicks;
+    /** null = not rolled yet; TRUE = claimed an opening-rush slot; FALSE = denied. */
+    private Boolean earlyAggression;
     private String huntTargetName;
     private net.minecraft.server.v1_8_R3.ItemStack heldSword;
     private Material bridgeBlockMaterial = BRIDGE_MATERIAL;
@@ -200,7 +226,7 @@ public final class Bot {
             this.spawnLocation = assignedSpawn.clone();
             Location current = getLocation();
             if (!assignedSpawn.getWorld().equals(current.getWorld())
-                    || distanceSquared(current, assignedSpawn) > 4.0D) {
+                    || LocationUtils.distanceSquared(current, assignedSpawn) > 4.0D) {
                 FakePlayerFactory.teleport(npc, assignedSpawn);
             }
         }
@@ -302,6 +328,15 @@ public final class Bot {
             enterState(BotState.IDLE);
         }
 
+        // Self-preservation: without a weapon (and without an opening-rush
+        // slot) a bot close to an enemy runs for its island instead of
+        // standing there as a free kill.
+        if (gameStarted && enemy != null && !ownsWeapon() && !hasWeapon()
+                && LocationUtils.distanceSquared(getLocation(), getBukkitLocation(enemy)) < 36.0D) {
+            retreatFrom(getBukkitLocation(enemy));
+            return;
+        }
+
         switch (state) {
             case LOOT:
                 lootTick();
@@ -336,8 +371,13 @@ public final class Bot {
                 stuckTicks = 0;
                 if (state == BotState.LOOT && lootPhase == 0) {
                     lootStuckCount++;
-                    if (lootStuckCount >= 2) {
-                        // Cannot reach this chest after repeated attempts.
+                    if (lootStuckCount == 1) {
+                        // First blockage: plan a perpendicular detour around
+                        // the obstacle instead of giving up right away.
+                        startDetour(chestTargetCenter());
+                    } else if (lootStuckCount >= 2) {
+                        // Still unreachable after the detour: give up on
+                        // this chest for a while and pick another.
                         ignoreCurrentChest();
                         return;
                     }
@@ -359,6 +399,9 @@ public final class Bot {
         targetChest = null;
         bridgeGoal = null;
         wanderGoal = null;
+        detourGoal = null;
+        detourTicks = 0;
+        earlyAggression = null;
         nextChestScan = 0;
         attackCooldown = 0;
         manager.onArenaGameStarted(this);
@@ -403,6 +446,7 @@ public final class Bot {
 
     /** Vanilla gravity: 0.08/tick with 0.98 drag, -3.92 terminal velocity. */
     private void applyGravityAndVoid() {
+        escapeIfInsideBlock();
         velY = (velY - 0.08D) * 0.98D;
         if (velY < -3.92D) {
             velY = -3.92D;
@@ -441,6 +485,19 @@ public final class Bot {
     }
 
     /**
+     * De-stuck: if the body somehow ends up inside solid blocks (rare push
+     * into geometry), hop until the head clears, like a player suffocating
+     * free - bots never stay buried in walls.
+     */
+    private void escapeIfInsideBlock() {
+        if (!BlockUtils.canStandAt(npc.getWorld().getWorld(),
+                npc.locX, npc.locY, npc.locZ) && onGround) {
+            velY = 0.42D;
+            onGround = false;
+        }
+    }
+
+    /**
      * Integrates hit knockback: push with collision, gravity and landing.
      * The AI is paused while the bot is being knocked around, like a player
      * being comboed.
@@ -455,12 +512,22 @@ public final class Bot {
         double nextY = npc.locY + velY;
         double nextZ = npc.locZ + velZ;
 
-        if (!canStandAt(nextX, npc.locY, nextZ)) {
+        if (!BlockUtils.canStandAt(npc.getWorld().getWorld(), nextX, npc.locY, nextZ)) {
             // Knocked into a wall: keep the vertical part only.
             velX = 0.0D;
             velZ = 0.0D;
             nextX = npc.locX;
             nextZ = npc.locZ;
+        }
+        if (velY > 0.0D) {
+            // Knocked upwards: stop at the ceiling, never clip into blocks.
+            int headY = (int) Math.floor(nextY + 1.8D);
+            Block head = npc.getWorld().getWorld().getBlockAt(
+                    (int) Math.floor(nextX), headY, (int) Math.floor(nextZ));
+            if (head.getType().isSolid()) {
+                velY = 0.0D;
+                nextY = npc.locY;
+            }
         }
         if (velY < 0.0D) {
             int floorY = (int) Math.floor(nextY);
@@ -501,27 +568,6 @@ public final class Bot {
         }
     }
 
-    /**
-     * A 1.8 player body fits in a 1x2 column: both the feet block and the
-     * head block must be non-solid to stand/move there. This is what stops
-     * bots from walking through walls.
-     */
-    private boolean canStandAt(double x, double y, double z) {
-        World world = npc.getWorld().getWorld();
-        int bx = (int) Math.floor(x);
-        int by = (int) Math.floor(y);
-        int bz = (int) Math.floor(z);
-        return !world.getBlockAt(bx, by, bz).getType().isSolid()
-                && !world.getBlockAt(bx, by + 1, bz).getType().isSolid();
-    }
-
-    private boolean hasSupportBelow(double x, double y, double z) {
-        World world = npc.getWorld().getWorld();
-        int supportY = (int) Math.floor(y) - 1;
-        return world.getBlockAt((int) Math.floor(x), supportY, (int) Math.floor(z))
-                .getType().isSolid();
-    }
-
     /** Eats looted food when hurt and no enemy is within melee range. */
     private void maybeStartEating(EntityPlayer enemy) {
         if (eatTicks > 0 || kbTicks > 0 || foodCount <= 0) {
@@ -531,7 +577,7 @@ public final class Bot {
             return;
         }
         if (enemy != null
-                && distanceSquared(getLocation(), getBukkitLocation(enemy))
+                && LocationUtils.distanceSquared(getLocation(), getBukkitLocation(enemy))
                 <= ATTACK_RANGE_SQUARED) {
             return; // never stand still inside a melee trade
         }
@@ -582,12 +628,54 @@ public final class Bot {
         return material.endsWith("_SWORD") || material.endsWith("_AXE");
     }
 
-    /** Bots only fight with a looted weapon, or when an enemy is right next to them. */
+    /** The bot looted a weapon at some point (it may currently be put away). */
+    private boolean ownsWeapon() {
+        return heldSword != null;
+    }
+
+    /**
+     * Armed bots always engage. Unarmed bots only fight during the opening
+     * stage, and only after claiming one of the two opening-rush slots with a
+     * 10% roll - the rest keep looting or run instead.
+     */
     private boolean canEngage(EntityPlayer enemy) {
-        if (hasWeapon() || state == BotState.COMBAT) {
+        if (ownsWeapon() || hasWeapon() || state == BotState.COMBAT) {
             return true;
         }
-        return distanceSquared(getLocation(), getBukkitLocation(enemy)) <= 16.0D;
+        return rollEarlyAggression(enemy);
+    }
+
+    /**
+     * Opening stage rush: when an unarmed bot gets close to a player during
+     * the first seconds of a game, it rolls once for a 10% chance to attack.
+     * At most {@value #EARLY_AGGRO_MAX_BOTS} bots per game may claim a slot.
+     */
+    private boolean rollEarlyAggression(EntityPlayer enemy) {
+        if (earlyAggression != null) {
+            return earlyAggression.booleanValue();
+        }
+        if (!gameStarted || ticks > EARLY_AGGRO_WINDOW_TICKS) {
+            earlyAggression = Boolean.FALSE;
+            return false;
+        }
+        if (LocationUtils.distanceSquared(getLocation(), getBukkitLocation(enemy))
+                > EARLY_AGGRO_RANGE_SQUARED) {
+            return false; // not close yet; roll once it actually is
+        }
+        earlyAggression = Boolean.FALSE;
+        if (random.nextDouble() >= EARLY_AGGRO_CHANCE) {
+            return false;
+        }
+        if (manager.claimEarlyAttacker()) {
+            earlyAggression = Boolean.TRUE;
+            plugin.getLogger().info("[Bot] " + name + " 获得开局突袭名额（10% 概率触发），主动攻击附近玩家。");
+            return true;
+        }
+        return false;
+    }
+
+    boolean isEarlyAttacker() {
+        return earlyAggression == Boolean.TRUE;
     }
 
     /**
@@ -628,6 +716,14 @@ public final class Bot {
             lootPhase = 0;
             phaseTicks = 0;
             idleDeadline = 60;
+            detourGoal = null;
+            detourTicks = 0;
+            lootStuckCount = 0;
+            // Coming out of a fight: weapon back in hand.
+            if (heldSword != null && !isSwordNms(getEquippedNms(0))) {
+                npc.inventory.setItem(0, heldSword);
+                broadcastEquipment(0);
+            }
         }
         if (leavingBridge) {
             // Put the sword back in hand (or nothing at all).
@@ -642,7 +738,7 @@ public final class Bot {
 
     private void lootTick() {
         npc.setSneaking(false);
-        if (targetChest == null || !isChestBlock(targetChest.getBlock())
+        if (targetChest == null || !BlockUtils.isChest(targetChest.getBlock())
                 || manager.isLooted(targetChest)) {
             abortLootSequence();
             return;
@@ -651,12 +747,22 @@ public final class Bot {
         Location chestCenter = targetChest.clone().add(0.5D, 0.5D, 0.5D);
         Location self = getLocation();
         switch (lootPhase) {
-            case 0: // approach: walk to the chest
-                boolean inReach = horizontalDistanceSquared(self, chestCenter) <= 2.56D
+            case 0: // approach: walk to the chest (detour first if blocked)
+                boolean inReach = LocationUtils.horizontalDistanceSquared(self, chestCenter) <= 2.56D
                         && Math.abs(self.getY() - targetChest.getY()) <= 2.5D;
                 if (inReach) {
+                    detourGoal = null;
                     lootPhase = 1;
-                    phaseTicks = PHASE_FACE_TICKS;
+                    phaseTicks = 6 + random.nextInt(6);
+                } else if (detourGoal != null) {
+                    // Route planning: walk around the obstacle that blocked
+                    // the direct path, then head back to the chest.
+                    moveTowards(detourGoal, WALK_SPEED);
+                    detourTicks--;
+                    if (detourTicks <= 0
+                            || LocationUtils.horizontalDistanceSquared(self, detourGoal) < 1.0D) {
+                        detourGoal = null;
+                    }
                 } else {
                     moveTowards(chestCenter, WALK_SPEED);
                 }
@@ -666,30 +772,46 @@ public final class Bot {
                 phaseTicks--;
                 if (phaseTicks <= 0) {
                     lootPhase = 2;
-                    phaseTicks = PHASE_OPEN_TICKS;
-                    openChest(targetChest.getBlock(), true);
+                    phaseTicks = 6 + random.nextInt(6);
+                    openChestForLoot(targetChest.getBlock());
                     broadcast(new PacketPlayOutAnimation(npc, 0));
                 }
                 break;
-            case 2: // lid opening, eyes on the contents
+            case 2: // lid opening / chest just opened, eyes on the contents
                 faceChest(chestCenter);
                 phaseTicks--;
                 if (phaseTicks <= 0) {
                     lootPhase = 3;
-                    phaseTicks = PHASE_TAKE_TICKS;
+                    phaseTicks = 14 + random.nextInt(14);
+                    buildTakePlan();
                 }
                 break;
-            case 3: // take the loot (once), keep the chest open a moment
-                lootChestContents();
-                manager.markLooted(targetChest);
-                lootPhase = 4;
-                phaseTicks = PHASE_CLOSE_TICKS;
+            case 3: // stage the loot one action at a time with random pacing
+                faceChest(chestCenter);
+                phaseTicks--;
+                if (takePlan != null && takePlanIndex < takePlan.size()) {
+                    if (takeActionDelay <= 0) {
+                        executeTakeAction(takePlan.get(takePlanIndex++));
+                        takeActionDelay = 1 + random.nextInt(3);
+                    } else {
+                        takeActionDelay--;
+                    }
+                    return;
+                }
+                if (phaseTicks <= 0) {
+                    flushTakePlan();
+                    manager.markLooted(targetChest);
+                    lootPhase = 4;
+                    phaseTicks = 4 + random.nextInt(6);
+                }
                 break;
-            case 4: // close the lid, then decide what to do next
+            case 4: // close the lid / GUI, then decide what to do next
                 faceChest(chestCenter);
                 phaseTicks--;
                 if (phaseTicks <= 0) {
-                    openChest(targetChest.getBlock(), false);
+                    closeChestAfterLoot();
+                    plugin.getLogger().info("[Bot] " + name + " 关闭箱子 ("
+                            + LocationUtils.blockKey(targetChest) + ")，共取得 " + takeCount + " 件物品。");
                     finishLoot();
                 }
                 break;
@@ -701,18 +823,40 @@ public final class Bot {
     }
 
     private void faceChest(Location chestCenter) {
-        setRotation(yawTowards(chestCenter.getX() - npc.locX,
+        setRotation(LocationUtils.yawTowards(chestCenter.getX() - npc.locX,
                 chestCenter.getZ() - npc.locZ), 0.0F);
         lookAt(chestCenter);
         broadcastHeadRotation();
     }
 
     /**
-     * Opens/closes the chest lid the same way a real player does: the tile
-     * entity sends a block action that all nearby clients render (lid
-     * animation + sound). Purely cosmetic for the bot itself.
+     * Mimics a real player's right-click on the chest. HSkyWars fills chests
+     * lazily inside its PlayerInteractEvent handler (ChestGame.refill), so
+     * without this event the bot would always see an empty chest - and mark
+     * it looted, leaving it empty for everyone.
      */
-    private void openChest(Block block, boolean open) {
+    private void openChestForLoot(Block block) {
+        takePlan = null;
+        takePlanIndex = 0;
+        takeCount = 0;
+        try {
+            // 1) Let HSkyWars roll and fill this chest like for a real player.
+            Bukkit.getPluginManager().callEvent(new PlayerInteractEvent(
+                    bukkitPlayer, Action.RIGHT_CLICK_BLOCK,
+                    new ItemStack(Material.AIR), block, BlockFace.UP));
+            // 2) Real chest lid animation.
+            startChestLid(block, true);
+            // 3) Open the actual container view (fires InventoryOpenEvent).
+            if (block.getState() instanceof Chest) {
+                openChestView = bukkitPlayer.openInventory(
+                        ((Chest) block.getState()).getInventory());
+            }
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("[Bot] " + name + " 开箱交互异常: " + throwable);
+        }
+    }
+
+    private void startChestLid(Block block, boolean open) {
         try {
             TileEntity tile = ((CraftWorld) block.getWorld())
                     .getTileEntityAt(block.getX(), block.getY(), block.getZ());
@@ -728,31 +872,151 @@ public final class Bot {
         }
     }
 
-    private void abortLootSequence() {
-        if (lootPhase >= 2 && lootPhase <= 4 && targetChest != null) {
-            openChest(targetChest.getBlock(), false);
+    private void closeChestAfterLoot() {
+        try {
+            if (openChestView != null) {
+                bukkitPlayer.closeInventory();
+                openChestView = null;
+            }
+        } catch (Throwable throwable) {
+            openChestView = null;
         }
+        if (targetChest != null) {
+            startChestLid(targetChest.getBlock(), false);
+        }
+    }
+
+    /** Builds the staged loot actions: weapon first, then armor, then items. */
+    private void buildTakePlan() {
+        takePlan = new java.util.ArrayList<int[]>();
+        takePlanIndex = 0;
+        takeActionDelay = 0;
+        Block block = targetChest.getBlock();
+        if (!BlockUtils.isChest(block) || !(block.getState() instanceof Chest)) {
+            return;
+        }
+        Chest chest = (Chest) block.getState();
+        Inventory inventory = chest.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (item == null) {
+                continue;
+            }
+            Material type = item.getType();
+            int slotId = equipmentSlot(type);
+            if (slotId >= 0 && isBetter(type, slotId)) {
+                takePlan.add(new int[]{slot, 0});
+            } else if (isBridgeBlock(type)) {
+                takePlan.add(new int[]{slot, 1});
+            } else if (isProjectile(type)) {
+                takePlan.add(new int[]{slot, 2});
+            } else if (isFood(type)) {
+                takePlan.add(new int[]{slot, 3});
+            }
+            // Everything else (pearls, potions, bows, ...) stays in the chest.
+        }
+        // Sort: equipped gear first (held weapon, then armor), then items.
+        java.util.Collections.sort(takePlan, new java.util.Comparator<int[]>() {
+            @Override
+            public int compare(int[] a, int[] b) {
+                if (a[1] != b[1]) {
+                    return a[1] - b[1];
+                }
+                return a[0] - b[0];
+            }
+        });
+    }
+
+    /** Executes one staged loot action against the current chest contents. */
+    private void executeTakeAction(int[] action) {
+        Block block = targetChest.getBlock();
+        if (!BlockUtils.isChest(block) || !(block.getState() instanceof Chest)) {
+            return;
+        }
+        Chest chest = (Chest) block.getState();
+        Inventory inventory = chest.getInventory();
+        int slot = action[0];
+        ItemStack item = inventory.getItem(slot);
+        if (item == null) {
+            return;
+        }
+        Material type = item.getType();
+        switch (action[1]) {
+            case 0: // equip if still better than what we wear
+                int targetSlot = equipmentSlot(type);
+                if (isBetter(type, targetSlot)) {
+                    ItemStack replaced = getEquippedItem(targetSlot);
+                    net.minecraft.server.v1_8_R3.ItemStack nmsCopy =
+                            CraftItemStack.asNMSCopy(item);
+                    setEquipped(targetSlot, nmsCopy);
+                    if (targetSlot == 0) {
+                        heldSword = nmsCopy;
+                    }
+                    broadcastEquipment(targetSlot);
+                    if (replaced != null && replaced.getType() != Material.AIR) {
+                        inventory.setItem(slot, replaced);
+                    } else {
+                        inventory.setItem(slot, null);
+                    }
+                    takeCount++;
+                }
+                break;
+            case 1:
+                bridgeBlocks = Math.min(bridgeBlocks + item.getAmount(), 512);
+                bridgeBlockMaterial = type;
+                takeCount += item.getAmount();
+                inventory.setItem(slot, null);
+                break;
+            case 2:
+                projectileCount += item.getAmount();
+                takeCount += item.getAmount();
+                inventory.setItem(slot, null);
+                break;
+            default:
+                foodCount += item.getAmount();
+                takeCount += item.getAmount();
+                inventory.setItem(slot, null);
+                break;
+        }
+    }
+
+    /** Transfers anything left in the plan (guarantees the chest is emptied). */
+    private void flushTakePlan() {
+        if (takePlan == null) {
+            return;
+        }
+        while (takePlanIndex < takePlan.size()) {
+            executeTakeAction(takePlan.get(takePlanIndex++));
+        }
+        takePlan = null;
+    }
+
+    private void abortLootSequence() {
+        closeChestAfterLoot();
+        takePlan = null;
         targetChest = null;
         lootPhase = 0;
         phaseTicks = 0;
+        detourGoal = null;
+        detourTicks = 0;
+        lootStuckCount = 0;
         if (rollHunt()) {
             return;
         }
-        enterState(canBridge() ? BotState.BRIDGE : BotState.IDLE);
+        enterState(canBridge() && bridgeBlocks >= MIN_BRIDGE_BLOCKS
+                ? BotState.BRIDGE : BotState.IDLE);
     }
 
     private void finishLoot() {
         targetChest = null;
         lootPhase = 0;
         phaseTicks = 0;
+        takePlan = null;
+        detourGoal = null;
+        detourTicks = 0;
         enterState(BotState.IDLE);
         // Decide the next move (next chest / bridge / hunt) promptly.
         idleDeadline = 10;
-    }
-
-    private static boolean isChestBlock(Block block) {
-        return block.getType() == Material.CHEST
-                || block.getType() == Material.TRAPPED_CHEST;
     }
 
     private Location findNearestChest() {
@@ -770,21 +1034,21 @@ public final class Bot {
             for (int dz = -range; dz <= range; dz++) {
                 for (int dy = -6; dy <= 6; dy++) {
                     Block block = world.getBlockAt(centerX + dx, centerY + dy, centerZ + dz);
-                    if (!isChestBlock(block)) {
+                    if (!BlockUtils.isChest(block)) {
                         continue;
                     }
                     Location chestLocation = block.getLocation();
                     if (manager.isLooted(chestLocation)) {
                         continue;
                     }
-                    Integer ignoredUntil = ignoredChests.get(keyOf(chestLocation));
+                    Integer ignoredUntil = ignoredChests.get(LocationUtils.blockKey(chestLocation));
                     if (ignoredUntil != null) {
                         if (ticks < ignoredUntil) {
                             continue;
                         }
-                        ignoredChests.remove(keyOf(chestLocation));
+                        ignoredChests.remove(LocationUtils.blockKey(chestLocation));
                     }
-                    double distance = distanceSquared(self,
+                    double distance = LocationUtils.distanceSquared(self,
                             chestLocation.clone().add(0.5D, 0.5D, 0.5D));
                     if (distance <= bestDistance) {
                         bestDistance = distance;
@@ -796,26 +1060,48 @@ public final class Bot {
         return best;
     }
 
-    private static String keyOf(Location location) {
-        return location.getBlockX() + "," + location.getBlockY() + ","
-                + location.getBlockZ();
-    }
-
     /** Gives up on the current chest for a while (unreachable terrain). */
     private void ignoreCurrentChest() {
         if (targetChest != null) {
-            ignoredChests.put(keyOf(targetChest), ticks + CHEST_IGNORE_TICKS);
+            ignoredChests.put(LocationUtils.blockKey(targetChest), ticks + CHEST_IGNORE_TICKS);
             if (ignoredChests.size() > 64) {
                 ignoredChests.clear();
             }
             plugin.getLogger().info("[Bot] " + name + " 暂时放弃无法到达的箱子 ("
-                    + keyOf(targetChest) + ")。");
+                    + LocationUtils.blockKey(targetChest) + ")。");
         }
         targetChest = null;
         lootPhase = 0;
         phaseTicks = 0;
         lootStuckCount = 0;
+        detourGoal = null;
+        detourTicks = 0;
         enterState(BotState.IDLE);
+    }
+
+    private Location chestTargetCenter() {
+        return targetChest == null ? getLocation()
+                : targetChest.clone().add(0.5D, 0.5D, 0.5D);
+    }
+
+    /**
+     * Route planning around an obstacle: step sideways perpendicular to the
+     * chest direction for a few blocks, then walk back to the chest.
+     */
+    private void startDetour(Location chestCenter) {
+        Location self = getLocation();
+        double dx = chestCenter.getX() - self.getX();
+        double dz = chestCenter.getZ() - self.getZ();
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 0.001D) {
+            return;
+        }
+        double side = random.nextBoolean() ? 1.0D : -1.0D;
+        detourGoal = new Location(self.getWorld(),
+                self.getX() + (-dz / length) * 4.0D * side,
+                self.getY(),
+                self.getZ() + (dx / length) * 4.0D * side);
+        detourTicks = 40;
     }
 
     /**
@@ -830,7 +1116,7 @@ public final class Bot {
         boolean nearMid = isNearMidIsland(targetChest);
         int takenCount = 0;
         Block block = targetChest.getBlock();
-        if (isChestBlock(block) && block.getState() instanceof Chest) {
+        if (BlockUtils.isChest(block) && block.getState() instanceof Chest) {
             Chest chest = (Chest) block.getState();
             Inventory inventory = chest.getInventory();
             for (int slot = 0; slot < inventory.getSize(); slot++) {
@@ -875,7 +1161,7 @@ public final class Bot {
             }
         }
         plugin.getLogger().info("[Bot] " + name + " 已打开箱子 ("
-                + keyOf(targetChest) + ") 并取得 " + takenCount + " 件物品。");
+                + LocationUtils.blockKey(targetChest) + ") 并取得 " + takenCount + " 件物品。");
         if (nearMid) {
             // Just took mid-island gear: worth another aggression roll.
             rollHunt();
@@ -888,7 +1174,7 @@ public final class Bot {
                 || !center.getWorld().equals(chest.getWorld())) {
             return false;
         }
-        return horizontalDistanceSquared(chest, center) <= 24.0D * 24.0D;
+        return LocationUtils.horizontalDistanceSquared(chest, center) <= 24.0D * 24.0D;
     }
 
     private static boolean isBridgeBlock(Material type) {
@@ -1017,7 +1303,7 @@ public final class Bot {
         }
         bridgeTicks++;
         Location self = getLocation();
-        if (horizontalDistanceSquared(self, bridgeGoal) < 2.25D
+        if (LocationUtils.horizontalDistanceSquared(self, bridgeGoal) < 2.25D
                 || bridgeTicks > BRIDGE_TIMEOUT) {
             enterState(BotState.IDLE);
             return;
@@ -1032,7 +1318,7 @@ public final class Bot {
             center = new Location(self.getWorld(), 0.0D, self.getY(), 0.0D);
         }
 
-        double centerDistanceSquared = horizontalDistanceSquared(self, center);
+        double centerDistanceSquared = LocationUtils.horizontalDistanceSquared(self, center);
         if (centerDistanceSquared > 64.0D) {
             // Head for the mid island to compete for its resources.
             bridgeGoal = new Location(center.getWorld(), center.getX(),
@@ -1063,7 +1349,7 @@ public final class Bot {
             return;
         }
 
-        setRotation(yawTowards(dx, dz), 60.0F);
+        setRotation(LocationUtils.yawTowards(dx, dz), 60.0F);
         npc.setSneaking(true);
         wantSneak = true;
 
@@ -1104,7 +1390,11 @@ public final class Bot {
     private void combatTick(EntityPlayer enemy) {
         npc.setSneaking(false);
         Location enemyLocation = getBukkitLocation(enemy);
-        double distanceSquared = distanceSquared(getLocation(), enemyLocation);
+        double distanceSquared = LocationUtils.distanceSquared(getLocation(), enemyLocation);
+
+        // Swords are for melee: draw the weapon inside ~4 blocks, put it
+        // away again when the fight stretches out (block or bare hand).
+        updateHeldWeaponForDistance(distanceSquared);
 
         // Track the target and give it a human-like reaction delay before the
         // first swing.
@@ -1175,6 +1465,41 @@ public final class Bot {
                 (byte) (int) (npc.aI * 256.0F / 360.0F)));
     }
 
+    /**
+     * Sword discipline: the weapon comes out only when the enemy is within
+     * about four blocks; farther away the hand holds a looted block (or
+     * nothing), the way players walk around with blocks instead of a sword.
+     */
+    private void updateHeldWeaponForDistance(double distanceSquared) {
+        net.minecraft.server.v1_8_R3.ItemStack held = getEquippedNms(0);
+        if (distanceSquared <= SWORD_ENGAGE_RANGE_SQUARED) {
+            if (heldSword != null && !isSwordNms(held)) {
+                npc.inventory.setItem(0, heldSword);
+                broadcastEquipment(0);
+            }
+            return;
+        }
+        if (heldSword != null && isSwordNms(held)) {
+            net.minecraft.server.v1_8_R3.ItemStack away = null;
+            if (bridgeBlocks > 0 && bridgeBlockMaterial != null) {
+                away = CraftItemStack.asNMSCopy(new ItemStack(bridgeBlockMaterial, 1));
+            }
+            npc.inventory.setItem(0, away);
+            broadcastEquipment(0);
+        }
+    }
+
+    private static boolean isSwordNms(net.minecraft.server.v1_8_R3.ItemStack item) {
+        if (item == null) {
+            return false;
+        }
+        ItemStack bukkitItem = CraftItemStack.asBukkitCopy(item);
+        if (bukkitItem == null) {
+            return false;
+        }
+        return bukkitItem.getType().name().endsWith("_SWORD");
+    }
+
     private void retreatFrom(Location enemyLocation) {
         Location self = getLocation();
         Location safe = spawnLocation;
@@ -1191,7 +1516,7 @@ public final class Bot {
         }
         try {
             // Lead the aim slightly upward so the arc lands near the target.
-            double distance = Math.sqrt(distanceSquared(getLocation(), enemyLocation));
+            double distance = Math.sqrt(LocationUtils.distanceSquared(getLocation(), enemyLocation));
             lookAt(enemyLocation.clone().add(0.0D, distance * 0.06D, 0.0D));
             if (random.nextBoolean()) {
                 npc.world.addEntity(new EntitySnowball(npc.world, npc));
@@ -1228,7 +1553,7 @@ public final class Bot {
                     || !playerLocation.getWorld().equals(self.getWorld())) {
                 continue;
             }
-            double distance = distanceSquared(self, playerLocation);
+            double distance = LocationUtils.distanceSquared(self, playerLocation);
             if (distance <= bestDistance) {
                 bestDistance = distance;
                 nearest = ((CraftPlayer) player).getHandle();
@@ -1258,11 +1583,11 @@ public final class Bot {
 
         Location targetLocation = target.getLocation();
         Location self = getLocation();
-        double horizontal = horizontalDistanceSquared(self, targetLocation);
+        double horizontal = LocationUtils.horizontalDistanceSquared(self, targetLocation);
         if (horizontal > 36.0D && canBridge()) {
             // Bridge towards the target when they are on another island.
             if (bridgeGoal == null
-                    || horizontalDistanceSquared(bridgeGoal, targetLocation) > 4.0D) {
+                    || LocationUtils.horizontalDistanceSquared(bridgeGoal, targetLocation) > 4.0D) {
                 bridgeGoal = targetLocation.clone();
                 bridgeTicks = 0;
             }
@@ -1283,7 +1608,7 @@ public final class Bot {
         }
         if (wanderGoal != null) {
             moveTowards(wanderGoal, WALK_SPEED * 0.8D);
-            if (horizontalDistanceSquared(getLocation(), wanderGoal) < 2.25D) {
+            if (LocationUtils.horizontalDistanceSquared(getLocation(), wanderGoal) < 2.25D) {
                 wanderGoal = null;
             }
         }
@@ -1293,8 +1618,10 @@ public final class Bot {
     }
 
     /**
-     * Decision point after a small idle: hunt roll first, then loot, then
-     * bridge (only with looted blocks), otherwise wander/defend the island.
+     * Decision point after a short idle: hunt roll first, then loot the
+     * nearest chest within 7 blocks (chaining chest after chest as long as
+     * it is safe), bridge to the mid island once enough blocks are stocked,
+     * otherwise wander and defend the island while looking for supplies.
      */
     private void selectNextState() {
         if (rollHunt()) {
@@ -1308,16 +1635,21 @@ public final class Bot {
                 lootPhase = 0;
                 phaseTicks = 0;
                 lootStuckCount = 0;
+                detourGoal = null;
+                detourTicks = 0;
                 enterState(BotState.LOOT);
                 return;
             }
         }
-        if (canBridge()) {
+        // Enough looted blocks: push for the mid island and its better loot
+        // instead of hovering around the home island.
+        if (canBridge() && bridgeBlocks >= MIN_BRIDGE_BLOCKS) {
             enterState(BotState.BRIDGE);
             return;
         }
-        // Nothing to loot and no blocks: wander around the island defending
-        // it, like a player waiting for an opening.
+        // Nothing to loot and not enough blocks: wander around the island
+        // defending it (and re-scanning for chests) like a player waiting
+        // for an opening.
         Location self = getLocation();
         double angle = random.nextDouble() * Math.PI * 2.0D;
         double radius = 3.0D + random.nextDouble() * 5.0D;
@@ -1340,7 +1672,7 @@ public final class Bot {
             return;
         }
 
-        setRotation(yawTowards(dx, dz), 0.0F);
+        setRotation(LocationUtils.yawTowards(dx, dz), 0.0F);
         wantSneak = false;
         stepMove(dx / horizontal, dz / horizontal, speed);
     }
@@ -1356,16 +1688,18 @@ public final class Bot {
         double nextX = npc.locX + dx;
         double nextZ = npc.locZ + dz;
 
-        if (wantSneak && !hasSupportBelow(nextX, npc.locY, nextZ)) {
+        if (wantSneak && !BlockUtils.hasSolidBelow(
+                npc.getWorld().getWorld(), nextX, npc.locY, nextZ)) {
             // Sneaking at the edge: stay put (the bridge blocks were already
             // placed ahead by sneakBridge, so normal bridging still moves).
             return;
         }
-        if (canStandAt(nextX, npc.locY, nextZ)) {
+        if (BlockUtils.canStandAt(npc.getWorld().getWorld(), nextX, npc.locY, nextZ)) {
             npc.setPosition(nextX, npc.locY, nextZ);
             return;
         }
-        if (onGround && canStandAt(nextX, npc.locY + 1.0D, nextZ)) {
+        if (onGround && BlockUtils.canStandAt(npc.getWorld().getWorld(),
+                nextX, npc.locY + 1.0D, nextZ)) {
             // One-block step: hop up instead of clipping through.
             velY = 0.42D;
             onGround = false;
@@ -1378,7 +1712,7 @@ public final class Bot {
         double dz = target.getZ() - npc.locZ;
         double dy = (target.getY() + 1.6D) - (npc.locY + 1.62D);
         double horizontal = Math.sqrt(dx * dx + dz * dz);
-        float yaw = yawTowards(dx, dz);
+        float yaw = LocationUtils.yawTowards(dx, dz);
         float pitch = (float) -Math.toDegrees(Math.atan2(dy, horizontal));
         if (pitch > 90.0F) {
             pitch = 90.0F;
@@ -1396,23 +1730,6 @@ public final class Bot {
 
     private void setPosition(double x, double y, double z) {
         npc.setPosition(x, y, z);
-    }
-
-    private static float yawTowards(double dx, double dz) {
-        return (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
-    }
-
-    private static double distanceSquared(Location a, Location b) {
-        double dx = a.getX() - b.getX();
-        double dy = a.getY() - b.getY();
-        double dz = a.getZ() - b.getZ();
-        return dx * dx + dy * dy + dz * dz;
-    }
-
-    private static double horizontalDistanceSquared(Location a, Location b) {
-        double dx = a.getX() - b.getX();
-        double dz = a.getZ() - b.getZ();
-        return dx * dx + dz * dz;
     }
 
     // ------------------------------------------------------------------
@@ -1544,6 +1861,14 @@ public final class Bot {
             return;
         }
         removed = true;
+        try {
+            if (openChestView != null) {
+                bukkitPlayer.closeInventory();
+                openChestView = null;
+            }
+        } catch (Throwable throwable) {
+            openChestView = null;
+        }
         FakePlayerFactory.remove(npc);
     }
 }

@@ -1,5 +1,6 @@
 package com.example.swbots;
 
+import com.utils.MathUtils;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -48,10 +49,10 @@ public final class Settings {
     }
 
     private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
+        return MathUtils.clamp(value, min, max);
     }
 
     private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
+        return MathUtils.clamp(value, min, max);
     }
 }

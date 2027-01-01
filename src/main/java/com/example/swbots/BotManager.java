@@ -1,9 +1,11 @@
 package com.example.swbots;
 
+import com.utils.BlockUtils;
+import com.utils.LocationUtils;
+import com.utils.StringUtils;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -87,6 +89,8 @@ public final class BotManager implements Listener {
     private final Set<String> filledArenas = new HashSet<String>();
     /** Arenas whose current game already had its chest memory reset. */
     private final Set<String> startedGames = new HashSet<String>();
+    /** Bots currently holding an opening-rush slot (max 2 per game). */
+    private int earlyAttackers;
     private final List<BukkitTask> respawnTasks = new ArrayList<BukkitTask>();
     private final Random random = new Random();
 
@@ -235,6 +239,9 @@ public final class BotManager implements Listener {
         double strength = 0.45D;
         bot.applyKnockback(direction.getX() / length * strength, 0.4D,
                 direction.getZ() / length * strength);
+        plugin.getLogger().info("[Bot] " + bot.getName() + " 受到 "
+                + String.format("%.1f", event.getFinalDamage()) + " 点伤害（来源: "
+                + event.getDamager().getType() + "），击退已应用。");
     }
 
     private void tickAll() {
@@ -482,8 +489,8 @@ public final class BotManager implements Listener {
                 added = hook.addPlayer(arena.arena, bot.getCraftPlayer());
             } catch (Exception exception) {
                 plugin.getLogger().warning("[Bot] HSkyWars 拒绝 " + name
-                        + " 加入竞技场 " + arena.name + ": " + rootMessage(exception));
-                failures.add("HSkyWars 拒绝 " + name + " 加入: " + rootMessage(exception));
+                        + " 加入竞技场 " + arena.name + ": " + StringUtils.rootMessage(exception));
+                failures.add("HSkyWars 拒绝 " + name + " 加入: " + StringUtils.rootMessage(exception));
             }
             if (!added) {
                 // The join may have partially applied (membership set, then the
@@ -518,7 +525,7 @@ public final class BotManager implements Listener {
             }
         } catch (Exception exception) {
             plugin.getLogger().warning("[Bot] 清理被拒 Bot " + bot.getName()
-                    + " 的竞技场成员资格失败: " + rootMessage(exception));
+                    + " 的竞技场成员资格失败: " + StringUtils.rootMessage(exception));
         }
         discardBot(bot);
     }
@@ -561,15 +568,6 @@ public final class BotManager implements Listener {
             }
         }
         return null;
-    }
-
-    private static String rootMessage(Throwable throwable) {
-        Throwable cause = throwable;
-        while (cause.getCause() != null) {
-            cause = cause.getCause();
-        }
-        String message = cause.getMessage();
-        return message == null ? cause.getClass().getSimpleName() : message;
     }
 
     public Bot spawnBot(String name, Location location) {
@@ -630,18 +628,13 @@ public final class BotManager implements Listener {
 
         int y = highest + 1;
         while (y < world.getMaxHeight() - 1
-                && (isSolid(world.getBlockAt(x, y, z))
-                || isSolid(world.getBlockAt(x, y + 1, z)))) {
+                && (BlockUtils.isSolid(world.getBlockAt(x, y, z))
+                || BlockUtils.isSolid(world.getBlockAt(x, y + 1, z)))) {
             y++;
         }
 
         return new Location(world, x + 0.5D, y, z + 0.5D,
                 random.nextFloat() * 360.0F, 0.0F);
-    }
-
-    private boolean isSolid(Block block) {
-        Material type = block.getType();
-        return type != Material.AIR && type.isSolid();
     }
 
     /**
@@ -654,6 +647,9 @@ public final class BotManager implements Listener {
             return;
         }
         reservedNames.remove(bot.getName());
+        if (bot.isEarlyAttacker()) {
+            releaseEarlyAttacker();
+        }
         bot.despawn();
 
         if (bot.isArenaBot()) {
@@ -699,7 +695,7 @@ public final class BotManager implements Listener {
             }
         } catch (Exception exception) {
             plugin.getLogger().warning("[Bot] 将 " + bot.getName() + " 从 HSkyWars 移除失败: "
-                    + rootMessage(exception));
+                    + StringUtils.rootMessage(exception));
         }
     }
 
@@ -707,6 +703,9 @@ public final class BotManager implements Listener {
     public void onBotLeftArena(Bot bot) {
         if (!bots.remove(bot)) {
             return;
+        }
+        if (bot.isEarlyAttacker()) {
+            releaseEarlyAttacker();
         }
         bot.despawn();
         reservedNames.remove(bot.getName());
@@ -720,9 +719,27 @@ public final class BotManager implements Listener {
         if (startedGames.add(bot.getArenaName())) {
             // HSkyWars refills every chest at game start; forget last round.
             lootedChests.clear();
+            earlyAttackers = 0;
             plugin.getLogger().info("[Bot] 竞技场 " + bot.getArenaName()
                     + " 已开局，Bot 开始行动（当前共 " + bots.size() + " 个 Bot）。");
         }
+    }
+
+    /**
+     * Opening stage rush control: at most two bots per game may rush a
+     * nearby player without gear, and only after winning a 10% roll.
+     */
+    public synchronized boolean claimEarlyAttacker() {
+        if (earlyAttackers >= 2) {
+            return false;
+        }
+        earlyAttackers++;
+        return true;
+    }
+
+    /** Frees an opening-rush slot (bot died or left the arena). */
+    public synchronized void releaseEarlyAttacker() {
+        earlyAttackers = Math.max(0, earlyAttackers - 1);
     }
 
     /** Arena went back to waiting; the next game start may reset chests again. */
@@ -733,17 +750,11 @@ public final class BotManager implements Listener {
     }
 
     public boolean isLooted(Location chestLocation) {
-        return lootedChests.contains(normalizeChest(chestLocation));
+        return lootedChests.contains(LocationUtils.toBlockLocation(chestLocation));
     }
 
     public void markLooted(Location chestLocation) {
-        lootedChests.add(normalizeChest(chestLocation));
-    }
-
-    private Location normalizeChest(Location location) {
-        return new Location(location.getWorld(),
-                location.getBlockX(), location.getBlockY(), location.getBlockZ(),
-                0.0F, 0.0F);
+        lootedChests.add(LocationUtils.toBlockLocation(chestLocation));
     }
 
     public List<Bot> getBots() {
