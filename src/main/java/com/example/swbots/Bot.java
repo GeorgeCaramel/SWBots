@@ -18,20 +18,28 @@ import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.Random;
 
 /**
  * A single fake player and its AI state machine.
+ *
+ * <p>The bot behaves like a competing player: it searches for the nearest
+ * unlooted chest, equips the best armor and weapon it finds (leaving worse
+ * items in the chest for whoever comes next), picks up blocks for bridging,
+ * bridges towards the mid island and attacks any nearby player - including
+ * other bots. Bots never share resources; the shared looted-chest memory only
+ * prevents two bots from re-looting an emptied chest.</p>
  */
 public final class Bot {
 
     /** LOOT, BRIDGE, COMBAT and IDLE, as required by the SkyWars behaviour. */
     public enum BotState {
         LOOT("开箱"),
-        BRIDGE("蹲搭"),
+        BRIDGE("搭路"),
         COMBAT("战斗"),
-        IDLE("待机");
+        IDLE("游走");
 
         private final String displayName;
 
@@ -52,6 +60,7 @@ public final class Bot {
     private static final int CHEST_SCAN_INTERVAL = 10;
     private static final int BRIDGE_TIMEOUT = 400;
     private static final int IDLE_TIMEOUT = 100;
+    private static final int MAX_BRIDGE_BLOCKS = 512;
     private static final double WALK_SPEED = 0.28D;
     private static final double BRIDGE_SPEED = 0.11D;
     private static final Material BRIDGE_MATERIAL = Material.SANDSTONE;
@@ -74,11 +83,13 @@ public final class Bot {
     private BotState state = BotState.IDLE;
     private Location targetChest;
     private Location bridgeGoal;
+    private Location wanderGoal;
     private int ticks;
     private int stateTicks;
     private int bridgeTicks;
     private int attackCooldown;
     private int nextChestScan;
+    private int bridgeBlocks;
     private boolean removed;
 
     Bot(SkyWarsBots plugin, BotManager manager, EntityPlayer npc,
@@ -97,9 +108,14 @@ public final class Bot {
     /**
      * Marks this bot as a participant of an HSkyWars arena. Before the arena
      * reaches INGAME the bot stays still inside its glass cage.
+     *
+     * @param assignedSpawn the cage/spawn location HSkyWars assigned to this
+     *                      bot ({@code HData ARENA_SPAWN}); the bot is placed
+     *                      there directly because it has no client to confirm
+     *                      a normal teleport.
      */
     public void bindArena(HSkyWarsHook hook, Object arena, String arenaName,
-                          Location center, Location currentLocation) {
+                          Location center, Location assignedSpawn) {
         this.hook = hook;
         this.arena = arena;
         this.arenaName = arenaName;
@@ -110,8 +126,14 @@ public final class Bot {
         this.stateTicks = 0;
         this.targetChest = null;
         this.bridgeGoal = null;
-        if (currentLocation != null && currentLocation.getWorld() != null) {
-            this.spawnLocation = currentLocation.clone();
+        this.wanderGoal = null;
+        if (assignedSpawn != null && assignedSpawn.getWorld() != null) {
+            this.spawnLocation = assignedSpawn.clone();
+            Location current = getLocation();
+            if (!assignedSpawn.getWorld().equals(current.getWorld())
+                    || distanceSquared(current, assignedSpawn) > 4.0D) {
+                FakePlayerFactory.teleport(npc, assignedSpawn);
+            }
         }
     }
 
@@ -134,6 +156,9 @@ public final class Bot {
             if (!"INGAME".equals(arenaState)) {
                 // Waiting for the countdown: stay in the cage and do nothing.
                 npc.setSneaking(false);
+                if ("WAITTING".equals(arenaState)) {
+                    manager.onArenaWaiting(arenaName);
+                }
                 return;
             }
             if (!gameStarted) {
@@ -182,11 +207,21 @@ public final class Bot {
         stateTicks = 0;
         targetChest = null;
         bridgeGoal = null;
+        wanderGoal = null;
         nextChestScan = 0;
         attackCooldown = 0;
+        manager.onArenaGameStarted(this);
+        // HSkyWars teleports everyone to their island spawn at game start; a
+        // fake player has no client to apply that teleport, so re-sync here.
+        if (hook != null) {
+            Location assigned = hook.getAssignedSpawn(arena, bukkitPlayer);
+            if (assigned != null && assigned.getWorld() != null) {
+                this.spawnLocation = assigned.clone();
+                FakePlayerFactory.teleport(npc, assigned);
+            }
+        }
         Location location = getLocation();
         if (location.getWorld() != null && location.getY() > 0.5D) {
-            // The cage was removed at the island spawn; use it for void resets.
             this.spawnLocation = location.clone();
         }
     }
@@ -204,7 +239,7 @@ public final class Bot {
         if (held == null) {
             return false;
         }
-        org.bukkit.inventory.ItemStack bukkitItem = CraftItemStack.asBukkitCopy(held);
+        ItemStack bukkitItem = CraftItemStack.asBukkitCopy(held);
         if (bukkitItem == null) {
             return false;
         }
@@ -293,6 +328,12 @@ public final class Bot {
         return best;
     }
 
+    /**
+     * Takes everything useful from the target chest: better armor/weapon is
+     * equipped (the replaced piece stays in the chest), blocks go into the
+     * bot's supply for bridging. Everything else is left for other players -
+     * bots compete, they do not waste resources.
+     */
     private void lootChest() {
         if (targetChest == null) {
             enterState(BotState.IDLE);
@@ -303,24 +344,41 @@ public final class Bot {
             Chest chest = (Chest) block.getState();
             Inventory inventory = chest.getInventory();
             for (int slot = 0; slot < inventory.getSize(); slot++) {
-                org.bukkit.inventory.ItemStack item = inventory.getItem(slot);
+                ItemStack item = inventory.getItem(slot);
                 if (item == null) {
                     continue;
                 }
-                int equipmentSlot = equipmentSlot(item.getType());
-                if (equipmentSlot < 0) {
-                    continue;
+                Material type = item.getType();
+                int slotId = equipmentSlot(type);
+                if (slotId >= 0 && isBetter(type, slotId)) {
+                    ItemStack replaced = getEquippedItem(slotId);
+                    setEquipped(slotId, CraftItemStack.asNMSCopy(item));
+                    broadcastEquipment(slotId);
+                    // Keep the replaced piece in the chest for the next looter.
+                    if (replaced != null && replaced.getType() != Material.AIR) {
+                        inventory.setItem(slot, replaced);
+                    } else {
+                        inventory.setItem(slot, null);
+                    }
+                } else if (isBridgeBlock(type)) {
+                    bridgeBlocks = Math.min(bridgeBlocks + item.getAmount(),
+                            MAX_BRIDGE_BLOCKS);
+                    inventory.setItem(slot, null);
                 }
-                if (isBetter(item.getType(), equipmentSlot)) {
-                    setEquipped(equipmentSlot, CraftItemStack.asNMSCopy(item));
-                    broadcastEquipment(equipmentSlot);
-                }
-                inventory.setItem(slot, null);
+                // Anything else stays in the chest.
             }
         }
         manager.markLooted(targetChest);
         targetChest = null;
         enterState(BotState.IDLE);
+    }
+
+    private static boolean isBridgeBlock(Material type) {
+        if (!type.isBlock()) {
+            return false;
+        }
+        String name = type.name();
+        return !name.contains("CHEST") && !name.contains("SIGN");
     }
 
     private static int equipmentSlot(Material material) {
@@ -363,16 +421,15 @@ public final class Bot {
         return -1;
     }
 
-    private boolean isBetter(Material candidate, int equipmentSlot) {
+    private boolean isBetter(Material candidate, int clientSlot) {
         int candidateTier = tier(candidate);
         if (candidateTier < 0) {
             return false;
         }
-        net.minecraft.server.v1_8_R3.ItemStack current = npc.getEquipment(equipmentSlot);
+        net.minecraft.server.v1_8_R3.ItemStack current = getEquippedNms(clientSlot);
         int currentTier = -1;
         if (current != null) {
-            org.bukkit.inventory.ItemStack bukkitItem =
-                    CraftItemStack.asBukkitCopy(current);
+            ItemStack bukkitItem = CraftItemStack.asBukkitCopy(current);
             if (bukkitItem != null) {
                 currentTier = tier(bukkitItem.getType());
             }
@@ -381,10 +438,23 @@ public final class Bot {
     }
 
     /**
-     * Sets equipment using client-facing slot ids (0 = held item, 1 = boots,
-     * 2 = leggings, 3 = chestplate, 4 = helmet). In 1.8.8 setEquipment()
-     * indexes the four-element armor array directly, so armor shifts by one.
+     * Client-facing slot ids (0 = held item, 1 = boots, 2 = leggings,
+     * 3 = chestplate, 4 = helmet) mapped onto the NMS array indexes used by
+     * {@code EntityPlayer#getEquipment}/{@code #setEquipment}.
      */
+    private static int nmsEquipmentSlot(int clientSlot) {
+        return clientSlot <= 0 ? 0 : clientSlot - 1;
+    }
+
+    private net.minecraft.server.v1_8_R3.ItemStack getEquippedNms(int clientSlot) {
+        return npc.getEquipment(nmsEquipmentSlot(clientSlot));
+    }
+
+    private ItemStack getEquippedItem(int clientSlot) {
+        net.minecraft.server.v1_8_R3.ItemStack current = getEquippedNms(clientSlot);
+        return current == null ? null : CraftItemStack.asBukkitCopy(current);
+    }
+
     private void setEquipped(int clientSlot, net.minecraft.server.v1_8_R3.ItemStack item) {
         if (clientSlot == 0) {
             npc.inventory.setItem(0, item);
@@ -397,7 +467,16 @@ public final class Bot {
     // BRIDGE
     // ------------------------------------------------------------------
 
+    private boolean canBridge() {
+        return manager.settings().infiniteBridgeBlocks || bridgeBlocks > 0;
+    }
+
     private void bridgeTick() {
+        if (!canBridge()) {
+            // No blocks looted: keep looking for chests instead of bridging.
+            enterState(BotState.IDLE);
+            return;
+        }
         if (bridgeGoal == null) {
             chooseBridgeGoal();
         }
@@ -420,6 +499,7 @@ public final class Bot {
 
         double centerDistanceSquared = horizontalDistanceSquared(self, center);
         if (centerDistanceSquared > 64.0D) {
+            // Head for the mid island to compete for its resources.
             bridgeGoal = new Location(center.getWorld(), center.getX(),
                     self.getY(), center.getZ());
         } else {
@@ -471,6 +551,12 @@ public final class Bot {
         Block block = npc.getWorld().getWorld().getBlockAt(x, y, z);
         Material type = block.getType();
         if (type == Material.AIR || type == Material.WATER || type == Material.LAVA) {
+            if (!manager.settings().infiniteBridgeBlocks) {
+                if (bridgeBlocks <= 0) {
+                    return;
+                }
+                bridgeBlocks--;
+            }
             block.setType(BRIDGE_MATERIAL, false);
         }
     }
@@ -532,6 +618,12 @@ public final class Bot {
         if (stateTicks % 25 == 0) {
             setRotation(random.nextFloat() * 360.0F, 0.0F);
         }
+        if (wanderGoal != null) {
+            moveTowards(wanderGoal, WALK_SPEED * 0.8D);
+            if (horizontalDistanceSquared(getLocation(), wanderGoal) < 2.25D) {
+                wanderGoal = null;
+            }
+        }
         if (stateTicks > IDLE_TIMEOUT) {
             selectNextState();
         }
@@ -547,7 +639,20 @@ public final class Bot {
                 return;
             }
         }
-        enterState(BotState.BRIDGE);
+        if (canBridge()) {
+            enterState(BotState.BRIDGE);
+            return;
+        }
+        // Nothing to loot and no blocks: wander around the island looking
+        // for opportunities, like a real player would.
+        Location self = getLocation();
+        double angle = random.nextDouble() * Math.PI * 2.0D;
+        double radius = 3.0D + random.nextDouble() * 5.0D;
+        wanderGoal = new Location(self.getWorld(),
+                self.getX() + Math.cos(angle) * radius,
+                self.getY(),
+                self.getZ() + Math.sin(angle) * radius);
+        stateTicks = 0;
     }
 
     // ------------------------------------------------------------------
@@ -647,7 +752,7 @@ public final class Bot {
 
     private void broadcastEquipment(int slot) {
         broadcast(new PacketPlayOutEntityEquipment(npc.getId(), slot,
-                npc.getEquipment(slot)));
+                getEquippedNms(slot)));
     }
 
     /** Sends this bot's tab-list profile and equipment to one late-joining player. */
@@ -660,7 +765,7 @@ public final class Bot {
                 PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, npc));
         for (int slot = 0; slot <= 4; slot++) {
             connection.sendPacket(new PacketPlayOutEntityEquipment(npc.getId(), slot,
-                    npc.getEquipment(slot)));
+                    getEquippedNms(slot)));
         }
     }
 
@@ -739,6 +844,10 @@ public final class Bot {
         return arenaState;
     }
 
+    public int getBridgeBlocks() {
+        return bridgeBlocks;
+    }
+
     public String getStatusLine() {
         Location location = getLocation();
         StringBuilder line = new StringBuilder();
@@ -746,6 +855,8 @@ public final class Bot {
                 .append(" | 状态: ").append(ChatColor.YELLOW).append(state.getDisplayName())
                 .append(ChatColor.WHITE).append(" | 生命: ").append(ChatColor.RED)
                 .append(Math.round(getHealth()))
+                .append(ChatColor.WHITE).append(" | 方块: ").append(ChatColor.GREEN)
+                .append(manager.settings().infiniteBridgeBlocks ? "∞" : bridgeBlocks)
                 .append(ChatColor.WHITE).append(" | 坐标: ").append(ChatColor.AQUA)
                 .append(String.format("%.0f, %.0f, %.0f", location.getX(),
                         location.getY(), location.getZ()));

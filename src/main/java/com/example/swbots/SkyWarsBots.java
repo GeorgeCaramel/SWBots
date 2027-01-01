@@ -6,6 +6,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 /**
  * SkyWarsBots: spawns NMS fake players that loot, bridge and fight on a
  * Paper 1.8.8 SkyWars server.
+ *
+ * <p>{@code /swbots full} reads the arena's current player count and the
+ * amount of players required to start, then fills the difference with real
+ * NMS entities that join the HSkyWars arena as genuine participants.</p>
  */
 public final class SkyWarsBots extends JavaPlugin {
 
@@ -13,7 +17,8 @@ public final class SkyWarsBots extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        this.botManager = new BotManager(this);
+        Settings settings = Settings.load(this);
+        this.botManager = new BotManager(this, settings);
         this.botManager.start();
 
         BotCommand executor = new BotCommand(this, botManager);
@@ -26,7 +31,9 @@ public final class SkyWarsBots extends JavaPlugin {
         command.setExecutor(executor);
         command.setTabCompleter(executor);
 
-        getLogger().info("SkyWarsBots enabled. Use /swbots full to fill the server with bots.");
+        getLogger().info("SkyWarsBots enabled. 人数上限 " + settings.maxTotalPlayers
+                + "（含服主与真实玩家），补位目标 " + settings.targetPlayers
+                + "。使用 /swbots full 补齐 Bot。");
     }
 
     @Override

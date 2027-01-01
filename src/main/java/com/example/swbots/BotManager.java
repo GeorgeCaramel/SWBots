@@ -10,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
@@ -23,11 +24,14 @@ import java.util.logging.Level;
 /**
  * Owns every bot, the shared looted-chest memory, HSkyWars arena integration
  * and the per-tick scheduler.
+ *
+ * <p>Player accounting: HSkyWars arena membership is the single source of
+ * truth for the total participant count. {@link #countArenaBots} identifies
+ * which members are bots managed by this plugin, and the rest are real
+ * players. The two lists never overlap, so the counts cannot double count
+ * and the fill loop never pushes an arena past the configured cap.</p>
  */
 public final class BotManager implements Listener {
-
-    public static final int TARGET_PLAYER_COUNT = 8;
-    public static final int MAX_BOTS = TARGET_PLAYER_COUNT - 1;
 
     private static final String[] BOT_NAMES = {
             "SkyBot_Alpha",
@@ -36,25 +40,50 @@ public final class BotManager implements Listener {
             "SkyBot_Delta",
             "SkyBot_Epsilon",
             "SkyBot_Zeta",
-            "SkyBot_Eta"
+            "SkyBot_Eta",
+            "SkyBot_Theta",
+            "SkyBot_Iota",
+            "SkyBot_Kappa",
+            "SkyBot_Lambda",
+            "SkyBot_Mu",
+            "SkyBot_Nu",
+            "SkyBot_Xi",
+            "SkyBot_Omicron",
+            "SkyBot_Pi"
     };
 
     /** Result of a /swbots full attempt, for readable command feedback. */
     public static final class FillResult {
         public int spawned;
+        /** Bots that were needed but could not be added; rerun /swbots full. */
+        public int failed;
+        /** Arena members that are real players (bots excluded). */
+        public int realPlayers;
+        /** Arena members that are bots managed by this plugin. */
+        public int botPlayers;
         public int currentPlayers;
         public int targetPlayers;
         public int minPlayers;
         public int maxPlayers;
         public String arenaName;
         public String state;
+        /** Hard failure that prevented any bot from joining. */
         public String error;
+        /** Informational outcome (already full / already enough players). */
+        public String notice;
+        /** One entry per failure reason, for logs and command feedback. */
+        public final List<String> failures = new ArrayList<String>();
     }
 
     private final SkyWarsBots plugin;
+    private final Settings settings;
     private final List<Bot> bots = new ArrayList<Bot>();
     private final Set<Location> lootedChests = new HashSet<Location>();
     private final Set<String> reservedNames = new HashSet<String>();
+    /** Arenas armed by /swbots full, eligible for auto refill on quit. */
+    private final Set<String> filledArenas = new HashSet<String>();
+    /** Arenas whose current game already had its chest memory reset. */
+    private final Set<String> startedGames = new HashSet<String>();
     private final List<BukkitTask> respawnTasks = new ArrayList<BukkitTask>();
     private final Random random = new Random();
 
@@ -62,8 +91,13 @@ public final class BotManager implements Listener {
     private BukkitTask tickTask;
     private boolean shuttingDown;
 
-    public BotManager(SkyWarsBots plugin) {
+    public BotManager(SkyWarsBots plugin, Settings settings) {
         this.plugin = plugin;
+        this.settings = settings;
+    }
+
+    public Settings settings() {
+        return settings;
     }
 
     public void start() {
@@ -101,6 +135,69 @@ public final class BotManager implements Listener {
         }, 20L);
     }
 
+    /**
+     * A real player quit. HSkyWars removes the player from its arena itself;
+     * a short delay later we top up any armed waiting arena that dropped below
+     * the target, so the auto start flow stays stable.
+     */
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        if (shuttingDown || hook == null || !settings.autoRefillOnQuit
+                || filledArenas.isEmpty()) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override
+            public void run() {
+                refillArmedArenas();
+            }
+        }, settings.refillDelayTicks);
+    }
+
+    private void refillArmedArenas() {
+        if (shuttingDown || hook == null) {
+            return;
+        }
+        for (HSkyWarsHook.ArenaInfo arena : hook.listArenas()) {
+            if (!filledArenas.contains(arena.name)) {
+                continue;
+            }
+            if (!"WAITTING".equals(arena.state) && !"STARTING".equals(arena.state)) {
+                continue;
+            }
+            int botCount = countArenaBots(arena);
+            int realCount = arena.playerCount - botCount;
+            // Without a real player left in the arena there is nothing to
+            // start; do not fill an empty arena on our own.
+            if (realCount <= 0) {
+                continue;
+            }
+            int cap = Math.min(arena.maxPlayers, settings.maxTotalPlayers);
+            int target = Math.min(cap, Math.max(settings.targetPlayers, arena.minPlayers));
+            if (target < arena.playerCount) {
+                target = arena.playerCount;
+            }
+            int needed = target - arena.playerCount;
+            if (needed <= 0) {
+                continue;
+            }
+            List<String> failures = new ArrayList<String>();
+            int spawned = spawnAndJoin(arena, needed, failures);
+            if (spawned > 0) {
+                plugin.getLogger().info("[自动补位] 竞技场 " + arena.name
+                        + ": 真实玩家 " + realCount + " 退出后人数不足，已补 "
+                        + spawned + " 个 Bot，当前总人数 "
+                        + hook.playerCount(arena.arena) + "/" + cap + "。");
+            }
+            if (spawned < needed) {
+                plugin.getLogger().warning("[自动补位] 竞技场 " + arena.name
+                        + " 仍有 " + (needed - spawned) + " 个 Bot 未补上"
+                        + (failures.isEmpty() ? "" : ("，原因: " + failures.get(0)))
+                        + "。可重新执行 /swbots full。");
+            }
+        }
+    }
+
     private void tickAll() {
         if (shuttingDown) {
             return;
@@ -120,8 +217,8 @@ public final class BotManager implements Listener {
 
     /**
      * Adds bots to the HSkyWars arena the sender is in (or the best waiting
-     * solo arena). Bot count is raised to the arena's minimum, up to a total
-     * of eight players or the arena's spawn capacity.
+     * solo arena). The arena is topped up to the configured target, never
+     * past the arena's own capacity or the global participant cap.
      */
     public FillResult fill(Player sender, Location fallbackOrigin) {
         FillResult result = new FillResult();
@@ -132,7 +229,8 @@ public final class BotManager implements Listener {
 
         HSkyWarsHook.ArenaInfo arena = hook.findArena(sender);
         if (arena == null) {
-            result.error = "没有找到可加入的 SkyWars 竞技场（需要等待中或倒计时中且有空格）。";
+            result.error = "没有找到可加入的 SkyWars 竞技场（需要等待中或倒计时中且有空位）。";
+            plugin.getLogger().warning("[补位] 失败: " + result.error);
             return result;
         }
 
@@ -142,63 +240,87 @@ public final class BotManager implements Listener {
         result.maxPlayers = arena.maxPlayers;
         result.currentPlayers = arena.playerCount;
 
-        if (!"WAITTING".equals(arena.state) && !"STARTING".equals(arena.state)) {
+        if (!"WAITTING".equals(arena.state) && !"STARTING".equals(arena.state)
+                && !"FULL".equals(arena.state)) {
             result.error = "竞技场 " + arena.name + " 当前状态为 " + arena.state
-                    + "，不能加入（可能已经开局或正在重置）。";
+                    + "，不能补位（可能已经开局或正在重置）。";
+            plugin.getLogger().warning("[补位] " + result.error);
             return result;
         }
 
-        int target = Math.min(arena.maxPlayers,
-                Math.max(arena.minPlayers, TARGET_PLAYER_COUNT));
+        if ("FULL".equals(arena.state) || arena.playerCount >= arena.maxPlayers) {
+            result.notice = "竞技场 " + arena.name + " 人数已满（"
+                    + arena.playerCount + "/" + arena.maxPlayers + "），无需补位。";
+            plugin.getLogger().info("[补位] " + result.notice);
+            return result;
+        }
+
+        int botCount = countArenaBots(arena);
+        int realCount = arena.playerCount - botCount;
+        result.botPlayers = botCount;
+        result.realPlayers = realCount;
+
+        int cap = Math.min(arena.maxPlayers, settings.maxTotalPlayers);
+        int target = Math.min(cap, Math.max(settings.targetPlayers, arena.minPlayers));
         if (target < arena.playerCount) {
             target = arena.playerCount;
         }
         result.targetPlayers = target;
 
-        int amount = target - arena.playerCount;
-        if (amount <= 0) {
-            result.error = "竞技场 " + arena.name + " 人数已达标（"
-                    + arena.playerCount + "/" + arena.maxPlayers + "）。";
+        int needed = target - arena.playerCount;
+        if (needed <= 0) {
+            if (arena.playerCount >= cap) {
+                result.notice = "人数已满（" + arena.playerCount + "/" + cap
+                        + "，上限包含服主本人），无需补位。";
+            } else {
+                result.notice = "人数已达标（" + arena.playerCount + "/" + cap + "，开局所需 "
+                        + arena.minPlayers + "）"
+                        + ("STARTING".equals(arena.state) ? "，倒计时进行中。" : "，达到开局人数后将自动倒计时。");
+            }
+            plugin.getLogger().info("[补位] 竞技场 " + arena.name + ": " + result.notice);
             return result;
         }
 
-        Location spawnLocation = hook.getInitialLocation(arena.arena);
-        if (spawnLocation == null) {
-            spawnLocation = fallbackOrigin;
-        }
+        plugin.getLogger().info("[补位] 竞技场 " + arena.name + "（" + arena.state
+                + "）: 真实玩家 " + realCount + "，Bot " + botCount
+                + "，总人数 " + arena.playerCount + "，目标 " + target
+                + "（开局所需 " + arena.minPlayers + "），需补 " + needed + " 个 Bot。");
 
-        int spawned = 0;
-        for (int i = 0; i < amount; i++) {
-            String name = findAvailableName();
-            if (name == null) {
-                break;
-            }
-            Bot bot = spawnBot(name, spawnLocation);
-            if (bot == null) {
-                break;
-            }
-            boolean added = false;
-            try {
-                added = hook.addPlayer(arena.arena, bot.getCraftPlayer());
-            } catch (Exception exception) {
-                plugin.getLogger().log(Level.WARNING,
-                        "HSkyWars rejected bot " + name, exception);
-            }
-            if (!added) {
-                discardBot(bot);
-                break;
-            }
-            bot.bindArena(hook, arena.arena, arena.name, arena.center,
-                    bot.getLocation());
-            spawned++;
-        }
+        int spawned = spawnAndJoin(arena, needed, result.failures);
 
         result.spawned = spawned;
+        result.failed = needed - spawned;
         result.currentPlayers = hook.playerCount(arena.arena);
         result.state = hook.state(arena.arena);
-        if (spawned == 0) {
-            result.error = "HSkyWars 没有接受假人加入竞技场 " + arena.name
-                    + "（没有可用出生点或状态已变化）。";
+        result.botPlayers = countArenaBotsByName(arena.arena);
+        result.realPlayers = result.currentPlayers - result.botPlayers;
+
+        if (spawned > 0) {
+            filledArenas.add(arena.name);
+        }
+
+        StringBuilder summary = new StringBuilder("[补位] 完成: 新增 ")
+                .append(spawned).append(" 个 Bot");
+        if (result.failed > 0) {
+            summary.append("，失败 ").append(result.failed).append(" 个");
+        }
+        summary.append("。当前: 真实玩家 ").append(result.realPlayers)
+                .append("，Bot ").append(result.botPlayers)
+                .append("，总人数 ").append(result.currentPlayers).append('/').append(cap)
+                .append("，状态 ").append(result.state).append("。");
+        if (result.failed > 0) {
+            plugin.getLogger().warning(summary.toString()
+                    + " 已加入的 Bot 保持不变，可重新执行 /swbots full 继续补位。");
+            if (!result.failures.isEmpty()) {
+                plugin.getLogger().warning("[补位] 失败原因: " + result.failures.get(0));
+            }
+        } else {
+            plugin.getLogger().info(summary.toString());
+        }
+
+        if (spawned == 0 && result.failed > 0) {
+            result.error = "补位失败：" + (result.failures.isEmpty()
+                    ? "未知原因" : result.failures.get(0));
         }
         return result;
     }
@@ -206,32 +328,209 @@ public final class BotManager implements Listener {
     private void fillLegacy(Location origin, FillResult result) {
         if (origin == null || origin.getWorld() == null) {
             result.error = "无法确定生成位置。";
+            plugin.getLogger().warning("[补位] 失败: " + result.error);
             return;
         }
-        int online = Bukkit.getOnlinePlayers().size() + bots.size();
-        int wanted = TARGET_PLAYER_COUNT - online;
-        int room = MAX_BOTS - bots.size();
+        int realPlayers = Bukkit.getOnlinePlayers().size();
+        int total = realPlayers + bots.size();
+        int cap = settings.maxTotalPlayers;
+        int target = Math.min(settings.targetPlayers, cap);
+        if (target < total) {
+            target = total;
+        }
+        int wanted = target - total;
+        int room = cap - total;
         int amount = Math.min(wanted, room);
         result.minPlayers = 2;
-        result.maxPlayers = TARGET_PLAYER_COUNT;
-        result.targetPlayers = TARGET_PLAYER_COUNT;
+        result.maxPlayers = cap;
+        result.targetPlayers = target;
+        result.realPlayers = realPlayers;
+        result.botPlayers = bots.size();
+        result.currentPlayers = total;
+
+        if (amount <= 0) {
+            result.notice = total >= cap ? "人数已满（" + total + "/" + cap + "）。"
+                    : "人数已达标（" + total + "/" + cap + "）。";
+            plugin.getLogger().info("[补位] " + result.notice);
+            return;
+        }
 
         int spawned = 0;
         for (int i = 0; i < amount; i++) {
             String name = findAvailableName();
             if (name == null) {
+                result.failures.add("没有可用的 Bot 名称。");
+                plugin.getLogger().severe("[Bot] 生成失败: 没有可用的 Bot 名称。");
                 break;
             }
             Location spawn = findSpawnLocation(origin);
             Bot bot = spawnBot(name, spawn);
             if (bot == null) {
+                result.failures.add("Bot 实体创建失败。");
+                plugin.getLogger().severe("[Bot] " + name + " 生成失败（实体创建失败）。");
                 break;
             }
             spawned++;
         }
         result.spawned = spawned;
-        result.currentPlayers = Bukkit.getOnlinePlayers().size() + bots.size();
+        result.failed = amount - spawned;
+        result.botPlayers = bots.size();
+        result.realPlayers = Bukkit.getOnlinePlayers().size();
+        result.currentPlayers = result.realPlayers + result.botPlayers;
         result.state = "FALLBACK";
+        if (result.failed > 0) {
+            plugin.getLogger().warning("[补位] 完成: 新增 " + spawned + "，失败 "
+                    + result.failed + "。可重新执行 /swbots full 继续。");
+        } else {
+            plugin.getLogger().info("[补位] 完成: 新增 " + spawned + " 个 Bot，当前总人数 "
+                    + result.currentPlayers + "/" + cap + "。");
+        }
+    }
+
+    /**
+     * Spawns up to {@code amount} bots and joins them to the arena. Every
+     * attempt re-checks the arena state and head count so a countdown that
+     * started mid-loop is not overfilled. Returns the number of bots that
+     * actually joined; every failure reason is appended to {@code failures}.
+     */
+    private int spawnAndJoin(HSkyWarsHook.ArenaInfo arena, int amount, List<String> failures) {
+        int spawned = 0;
+        for (int i = 0; i < amount; i++) {
+            // The state can change after each join (countdown cancelled, arena
+            // filled by someone else); bail out instead of overfilling.
+            String state = hook.state(arena.arena);
+            if (!"WAITTING".equals(state) && !"STARTING".equals(state)
+                    && !"FULL".equals(state)) {
+                failures.add("竞技场状态已变为 " + state + "，停止补位。");
+                plugin.getLogger().warning("[补位] " + failures.get(failures.size() - 1));
+                break;
+            }
+            int headroom = Math.min(arena.maxPlayers, settings.maxTotalPlayers)
+                    - hook.playerCount(arena.arena);
+            if (headroom <= 0) {
+                failures.add("竞技场人数已满（含服主上限 "
+                        + Math.min(arena.maxPlayers, settings.maxTotalPlayers) + "），停止补位。");
+                plugin.getLogger().warning("[补位] " + failures.get(failures.size() - 1));
+                break;
+            }
+
+            String name = findAvailableName();
+            if (name == null) {
+                failures.add("没有可用的 Bot 名称。");
+                plugin.getLogger().severe("[Bot] 生成失败: 没有可用的 Bot 名称。");
+                break;
+            }
+
+            Location spawnLocation = hook.getInitialLocation(arena.arena);
+            if (spawnLocation == null) {
+                spawnLocation = senderLocation();
+            }
+            if (spawnLocation == null) {
+                failures.add("无法确定 Bot 生成位置（竞技场没有等待点/出生点）。");
+                plugin.getLogger().severe("[补位] " + failures.get(failures.size() - 1));
+                break;
+            }
+
+            Bot bot = spawnBot(name, spawnLocation);
+            if (bot == null) {
+                failures.add("Bot 实体创建失败（NMS 生成失败）。");
+                plugin.getLogger().severe("[Bot] " + name + " 生成失败（实体创建失败），停止补位。");
+                break;
+            }
+
+            boolean added = false;
+            try {
+                added = hook.addPlayer(arena.arena, bot.getCraftPlayer());
+            } catch (Exception exception) {
+                plugin.getLogger().warning("[Bot] HSkyWars 拒绝 " + name
+                        + " 加入竞技场 " + arena.name + ": " + rootMessage(exception));
+                failures.add("HSkyWars 拒绝 " + name + " 加入: " + rootMessage(exception));
+            }
+            if (!added) {
+                // The join may have partially applied (membership set, then the
+                // cage paste failed); clean the membership up before despawning.
+                cleanupRejectedBot(arena, bot);
+                if (failures.isEmpty()) {
+                    failures.add("HSkyWars 没有接受 " + name + "（无可用出生点或状态已变化）。");
+                    plugin.getLogger().warning("[补位] " + failures.get(0));
+                }
+                break;
+            }
+
+            bot.bindArena(hook, arena.arena, arena.name, hook.arenaCenter(arena.arena),
+                    hook.getAssignedSpawn(arena.arena, bot.getCraftPlayer()));
+            spawned++;
+            plugin.getLogger().info("[Bot] " + name + " 已加入竞技场 " + arena.name
+                    + "（第 " + spawned + "/" + amount + " 个）。");
+        }
+        return spawned;
+    }
+
+    private Location senderLocation() {
+        List<Player> online = new ArrayList<Player>(Bukkit.getOnlinePlayers());
+        return online.isEmpty() ? null : online.get(0).getLocation();
+    }
+
+    /** Removes a bot that HSkyWars rejected, including any partial membership. */
+    private void cleanupRejectedBot(HSkyWarsHook.ArenaInfo arena, Bot bot) {
+        try {
+            if (hook.isMember(arena.arena, bot.getCraftPlayer())) {
+                hook.removePlayer(arena.arena, bot.getCraftPlayer());
+            }
+        } catch (Exception exception) {
+            plugin.getLogger().warning("[Bot] 清理被拒 Bot " + bot.getName()
+                    + " 的竞技场成员资格失败: " + rootMessage(exception));
+        }
+        discardBot(bot);
+    }
+
+    /** Counts how many of the arena's members are bots managed by this plugin. */
+    private int countArenaBots(HSkyWarsHook.ArenaInfo arena) {
+        int count = 0;
+        for (Player member : arena.players) {
+            if (findBot(member.getName()) != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Same as {@link #countArenaBots} but re-reads the arena by object. */
+    private int countArenaBotsByName(Object arena) {
+        Object raw = null;
+        try {
+            raw = hook.members(arena);
+        } catch (Exception exception) {
+            return 0;
+        }
+        if (!(raw instanceof List)) {
+            return 0;
+        }
+        int count = 0;
+        for (Object member : (List<?>) raw) {
+            if (member instanceof Player && findBot(((Player) member).getName()) != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private Bot findBot(String name) {
+        for (Bot bot : bots) {
+            if (bot.getName().equals(name)) {
+                return bot;
+            }
+        }
+        return null;
+    }
+
+    private static String rootMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        String message = cause.getMessage();
+        return message == null ? cause.getClass().getSimpleName() : message;
     }
 
     public Bot spawnBot(String name, Location location) {
@@ -306,20 +605,30 @@ public final class BotManager implements Listener {
         return type != Material.AIR && type.isSolid();
     }
 
+    /**
+     * A bot died. The entity is removed; if it was still an arena member the
+     * membership is dropped through HSkyWars so its checkWin can end the game
+     * correctly (bots and real players both count towards the win check).
+     */
     public void onBotDeath(Bot bot) {
         if (!bots.remove(bot)) {
             return;
         }
+        reservedNames.remove(bot.getName());
         bot.despawn();
 
-        // HSkyWars removes the dead player from its arena and handles
-        // checkWin/respawn itself. Do not create a replacement entity that is
-        // not part of that arena; the next /swbots full can refill.
-        if (bot.isArenaBot() || shuttingDown) {
-            reservedNames.remove(bot.getName());
+        if (bot.isArenaBot()) {
+            plugin.getLogger().info("[Bot] " + bot.getName() + " 在竞技场 "
+                    + bot.getArenaName() + " 中死亡并退出对局，剩余 Bot "
+                    + bots.size() + " 个。");
+            removeFromArenaQuietly(bot);
             return;
         }
 
+        if (shuttingDown || !plugin.isEnabled()) {
+            return;
+        }
+        // Non-arena bots (no HSkyWars installed) respawn at their island.
         final String name = bot.getName();
         final Location spawn = bot.getSpawnLocation();
         BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
@@ -328,7 +637,8 @@ public final class BotManager implements Listener {
                 if (shuttingDown || !plugin.isEnabled()) {
                     return;
                 }
-                if (bots.size() < MAX_BOTS) {
+                int total = Bukkit.getOnlinePlayers().size() + bots.size();
+                if (total < settings.maxTotalPlayers) {
                     createBot(name, spawn);
                 } else {
                     reservedNames.remove(name);
@@ -338,13 +648,49 @@ public final class BotManager implements Listener {
         respawnTasks.add(task);
     }
 
-    /** Called by a bot that was revived/removed from its arena mid-game. */
+    private void removeFromArenaQuietly(Bot bot) {
+        if (hook == null || bot.getArena() == null) {
+            return;
+        }
+        try {
+            if (hook.isMember(bot.getArena(), bot.getCraftPlayer())) {
+                // removePlayer lets HSkyWars run its own checkWin, so a game
+                // full of bots still ends properly when bots are defeated.
+                hook.removePlayer(bot.getArena(), bot.getCraftPlayer());
+            }
+        } catch (Exception exception) {
+            plugin.getLogger().warning("[Bot] 将 " + bot.getName() + " 从 HSkyWars 移除失败: "
+                    + rootMessage(exception));
+        }
+    }
+
+    /** Called by a bot that HSkyWars removed from its arena mid-game. */
     public void onBotLeftArena(Bot bot) {
         if (!bots.remove(bot)) {
             return;
         }
         bot.despawn();
         reservedNames.remove(bot.getName());
+        plugin.getLogger().info("[Bot] " + bot.getName() + " 已被移出竞技场 "
+                + (bot.getArenaName() == null ? "?" : bot.getArenaName())
+                + "，剩余 Bot " + bots.size() + " 个。");
+    }
+
+    /** First bot of an arena to observe the game starting resets chest memory. */
+    public void onArenaGameStarted(Bot bot) {
+        if (startedGames.add(bot.getArenaName())) {
+            // HSkyWars refills every chest at game start; forget last round.
+            lootedChests.clear();
+            plugin.getLogger().info("[Bot] 竞技场 " + bot.getArenaName()
+                    + " 已开局，Bot 开始行动（当前共 " + bots.size() + " 个 Bot）。");
+        }
+    }
+
+    /** Arena went back to waiting; the next game start may reset chests again. */
+    public void onArenaWaiting(String arenaName) {
+        if (arenaName != null) {
+            startedGames.remove(arenaName);
+        }
     }
 
     public boolean isLooted(Location chestLocation) {
@@ -369,26 +715,26 @@ public final class BotManager implements Listener {
         return hook;
     }
 
+    public Set<String> getFilledArenas() {
+        return Collections.unmodifiableSet(new HashSet<String>(filledArenas));
+    }
+
     public void clearAll() {
         for (BukkitTask task : respawnTasks) {
             task.cancel();
         }
         respawnTasks.clear();
         for (Bot bot : new ArrayList<Bot>(bots)) {
-            if (bot.isArenaBot() && hook != null) {
-                try {
-                    hook.removePlayer(bot.getArena(), bot.getCraftPlayer());
-                } catch (Exception exception) {
-                    plugin.getLogger().log(Level.WARNING,
-                            "Failed to remove " + bot.getName() + " from HSkyWars",
-                            exception);
-                }
+            if (bot.isArenaBot()) {
+                removeFromArenaQuietly(bot);
             }
             bot.despawn();
         }
         bots.clear();
         reservedNames.clear();
         lootedChests.clear();
+        filledArenas.clear();
+        startedGames.clear();
     }
 
     public void shutdown() {

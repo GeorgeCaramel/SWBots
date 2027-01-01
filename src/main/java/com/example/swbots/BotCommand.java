@@ -56,38 +56,7 @@ public final class BotCommand implements CommandExecutor, TabCompleter {
             }
 
             BotManager.FillResult result = manager.fill(player, origin);
-            if (result.error != null) {
-                sender.sendMessage(ChatColor.RED + result.error);
-                if (result.arenaName != null) {
-                    sender.sendMessage(ChatColor.GRAY + "竞技场: "
-                            + result.arenaName + " | 状态: " + result.state
-                            + " | 人数: " + result.currentPlayers + "/"
-                            + result.maxPlayers + " | 最低开局: "
-                            + result.minPlayers);
-                }
-                return true;
-            }
-
-            if (result.arenaName == null) {
-                sender.sendMessage(ChatColor.GREEN + "已生成 " + result.spawned
-                        + " 个假人（未检测到 HSkyWars，使用普通生成模式）。");
-                return true;
-            }
-
-            sender.sendMessage(ChatColor.GREEN + "已向竞技场 "
-                    + ChatColor.GOLD + result.arenaName + ChatColor.GREEN
-                    + " 添加 " + result.spawned + " 个假人。");
-            sender.sendMessage(ChatColor.GRAY + "状态: " + result.state
-                    + " | 人数: " + result.currentPlayers + "/" + result.maxPlayers
-                    + " | 最低开局: " + result.minPlayers
-                    + " | 目标: " + result.targetPlayers);
-            if (result.currentPlayers >= result.minPlayers) {
-                sender.sendMessage(ChatColor.GREEN
-                        + "已达到开局人数，HSkyWars 将自动倒计时。");
-            } else {
-                sender.sendMessage(ChatColor.YELLOW
-                        + "人数仍不足，无法开局。");
-            }
+            reportFillResult(sender, result);
             return true;
         }
 
@@ -101,10 +70,19 @@ public final class BotCommand implements CommandExecutor, TabCompleter {
         if ("list".equals(sub)) {
             List<Bot> bots = manager.getBots();
             if (bots.isEmpty()) {
-                sender.sendMessage(ChatColor.YELLOW + "当前没有假人。");
+                sender.sendMessage(ChatColor.YELLOW + "当前没有假人。用 /"
+                        + label + " full 补位。");
                 return true;
             }
-            sender.sendMessage(ChatColor.AQUA + "当前假人 (" + bots.size() + "):");
+            int arenaBots = 0;
+            for (Bot bot : bots) {
+                if (bot.isArenaBot()) {
+                    arenaBots++;
+                }
+            }
+            sender.sendMessage(ChatColor.AQUA + "当前假人 (" + bots.size()
+                    + "，其中 " + arenaBots + " 个在对局中) | 人数上限 "
+                    + manager.settings().maxTotalPlayers + "（含服主）:");
             for (Bot bot : bots) {
                 sender.sendMessage(bot.getStatusLine());
             }
@@ -114,6 +92,44 @@ public final class BotCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.YELLOW + "用法: /" + label
                 + " <full|clear|list>");
         return true;
+    }
+
+    private void reportFillResult(CommandSender sender, BotManager.FillResult result) {
+        if (result.error != null) {
+            sender.sendMessage(ChatColor.RED + result.error);
+        } else if (result.notice != null) {
+            sender.sendMessage(ChatColor.GOLD + result.notice);
+        } else {
+            sender.sendMessage(ChatColor.GREEN + "已向竞技场 "
+                    + ChatColor.GOLD + result.arenaName + ChatColor.GREEN
+                    + " 补充 " + result.spawned + " 个 Bot"
+                    + (result.failed > 0 ? (ChatColor.RED + "（失败 "
+                    + result.failed + " 个）") : "") + ChatColor.GREEN + "。");
+        }
+
+        if (result.arenaName != null) {
+            sender.sendMessage(ChatColor.GRAY + "统计: 真实玩家 "
+                    + ChatColor.WHITE + result.realPlayers + ChatColor.GRAY
+                    + " | Bot " + ChatColor.WHITE + result.botPlayers
+                    + ChatColor.GRAY + " | 总人数 " + ChatColor.WHITE
+                    + result.currentPlayers + "/" + result.maxPlayers
+                    + ChatColor.GRAY + " | 开局所需 " + result.minPlayers
+                    + " | 状态 " + result.state);
+            if (result.error == null && result.notice == null
+                    && result.currentPlayers >= result.minPlayers) {
+                sender.sendMessage(ChatColor.GREEN
+                        + "已达到开局人数，HSkyWars 将自动倒计时开局。");
+            }
+        }
+
+        if (result.failed > 0) {
+            sender.sendMessage(ChatColor.YELLOW + "有 " + result.failed
+                    + " 个 Bot 未能加入，已加入的 Bot 保持不变。"
+                    + "可重新执行 /" + "swbots" + " full 继续补位。");
+            for (String failure : result.failures) {
+                sender.sendMessage(ChatColor.GRAY + "- " + failure);
+            }
+        }
     }
 
     @Override

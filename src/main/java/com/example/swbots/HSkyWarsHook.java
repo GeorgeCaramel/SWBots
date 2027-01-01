@@ -72,6 +72,11 @@ final class HSkyWarsHook {
     private final Method spawnGetLocation;
     private final Method getWaitting;
     private final Method getSpectator;
+    // Used to read the spawn location HSkyWars assigned to a joined player.
+    private final Object gameManager;
+    private final Method getData;
+    private final Method getObject;
+    private final Object arenaSpawnKey;
 
     static HSkyWarsHook create(SkyWarsBots plugin) {
         Plugin hskywars = Bukkit.getPluginManager().getPlugin("HSkyWars");
@@ -83,8 +88,12 @@ final class HSkyWarsHook {
             HSkyWarsHook hook = new HSkyWarsHook(plugin, hskywars);
             plugin.getLogger().info("HSkyWars hook ready; bots can join arenas and cages.");
             return hook;
-        } catch (Exception exception) {
-            plugin.getLogger().warning("Could not hook into HSkyWars: " + exception);
+        } catch (Throwable throwable) {
+            // NoClassDefFoundError and friends are Errors, not Exceptions:
+            // a missing optional library (e.g. the party API referenced in
+            // HSkyWars method signatures) must not kill the whole plugin.
+            plugin.getLogger().severe("Could not hook into HSkyWars ("
+                    + throwable + "); bots will spawn without arena integration.");
             return null;
         }
     }
@@ -113,6 +122,19 @@ final class HSkyWarsHook {
         this.getWaitting = arenaClass.getMethod("getWaitting");
         this.getSpectator = arenaClass.getMethod("getSpectator");
         this.spawnGetLocation = spawnClass.getMethod("getLocation");
+
+        // GameManager.getData(Player) -> HData, HData.getObject(DataType).
+        // ARENA_SPAWN holds the cage location that addPlayer assigned to the
+        // player; fake players cannot rely on CraftPlayer#teleport because no
+        // client ever confirms the pending teleport.
+        this.gameManager = invoke(hskywars.getClass().getMethod("getGameManager"), hskywars);
+        this.getData = gameManager.getClass().getMethod("getData", Player.class);
+        Class<?> dataClass = Class.forName(
+                "com.axeelheaven.hskywars.database.HData", true, loader);
+        Class<?> dataTypeClass = Class.forName(
+                "com.axeelheaven.hskywars.database.DataType", true, loader);
+        this.getObject = dataClass.getMethod("getObject", dataTypeClass);
+        this.arenaSpawnKey = dataTypeClass.getField("ARENA_SPAWN").get(null);
     }
 
     @SuppressWarnings("unchecked")
@@ -162,19 +184,42 @@ final class HSkyWarsHook {
                 }
             }
         }
-        ArenaInfo best = null;
+        // Prefer SOLO arenas; RANKED arenas may reject bots because of level
+        // requirements. Both types are fallbacks when no SOLO arena is open.
+        ArenaInfo bestSolo = null;
+        ArenaInfo bestRanked = null;
         for (ArenaInfo arena : arenas) {
-            if (!"SOLO".equals(arena.type) && !"RANKED".equals(arena.type)) {
-                continue;
-            }
             if (!arena.joinable()) {
                 continue;
             }
-            if (best == null || arena.playerCount > best.playerCount) {
-                best = arena;
+            if ("SOLO".equals(arena.type)) {
+                if (bestSolo == null || arena.playerCount > bestSolo.playerCount) {
+                    bestSolo = arena;
+                }
+            } else if ("RANKED".equals(arena.type)) {
+                if (bestRanked == null || arena.playerCount > bestRanked.playerCount) {
+                    bestRanked = arena;
+                }
             }
         }
-        return best;
+        return bestSolo != null ? bestSolo : bestRanked;
+    }
+
+    /**
+     * Reads the spawn/cage location HSkyWars assigned to a joined player via
+     * {@code HData.getObject(DataType.ARENA_SPAWN)}. Returns null when the
+     * reflection read fails; callers then keep the bot where it physically is.
+     */
+    Location getAssignedSpawn(Object arena, Player player) {
+        try {
+            Object data = invoke(getData, gameManager, player);
+            Object value = invoke(getObject, data, arenaSpawnKey);
+            return value instanceof Location ? ((Location) value).clone() : null;
+        } catch (Exception exception) {
+            plugin.getLogger().warning("Could not read assigned spawn for "
+                    + player.getName() + ": " + exception);
+            return null;
+        }
     }
 
     Location getInitialLocation(Object arena) {
@@ -251,6 +296,12 @@ final class HSkyWarsHook {
     int playerCount(Object arena) {
         Object raw = invoke(getPlayers, arena);
         return raw instanceof List ? ((List<?>) raw).size() : 0;
+    }
+
+    /** Raw HSkyWars membership list of an arena, or null when unreadable. */
+    List<?> members(Object arena) {
+        Object raw = invoke(getPlayers, arena);
+        return raw instanceof List ? (List<?>) raw : null;
     }
 
     boolean isMember(Object arena, Player player) {
