@@ -7,6 +7,7 @@ import net.minecraft.server.v1_8_R3.EntitySnowball;
 import net.minecraft.server.v1_8_R3.Packet;
 import net.minecraft.server.v1_8_R3.PacketPlayOutAnimation;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityEquipment;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityHeadRotation;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import net.minecraft.server.v1_8_R3.PlayerConnection;
 import net.minecraft.server.v1_8_R3.TileEntity;
@@ -26,6 +27,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -70,8 +73,17 @@ public final class Bot {
     private static final double CHEST_SCAN_RANGE_SQUARED = 12.0D * 12.0D;
     private static final double CHEST_OPEN_RANGE_SQUARED = 1.6D * 1.6D;
     private static final int ATTACK_INTERVAL = 10;
+    /** Portion of melee swings that deliberately miss (fair, human-like). */
+    private static final double MISS_CHANCE = 0.30D;
+    /** Reaction delay before the first attack on a newly acquired target. */
+    private static final int REACTION_TICKS_MIN = 8;
+    private static final int REACTION_TICKS_EXTRA = 8;
     private static final int PROJECTILE_INTERVAL = 30;
     private static final int CHEST_SCAN_INTERVAL = 10;
+    /** Block radius of the chest scan around the bot. */
+    private static final int CHEST_SCAN_RANGE = 16;
+    /** Ticks a chest stays ignored after the bot fails to reach it twice. */
+    private static final int CHEST_IGNORE_TICKS = 1200;
     // Visible chest interaction: face -> open lid -> take -> close lid.
     private static final int PHASE_FACE_TICKS = 8;
     private static final int PHASE_OPEN_TICKS = 8;
@@ -113,6 +125,11 @@ public final class Bot {
     private double lastProgressX;
     private double lastProgressZ;
     private int stuckTicks;
+    private int lootStuckCount;
+    /** Chests the bot temporarily gave up on (key "x,y,z" -> tick until). */
+    private final Map<String, Integer> ignoredChests = new HashMap<String, Integer>();
+    private String combatTargetName;
+    private int reactionTicks;
     private Location bridgeGoal;
     private Location wanderGoal;
     private String huntTargetName;
@@ -317,6 +334,14 @@ public final class Bot {
                 velY = 0.42D;
                 onGround = false;
                 stuckTicks = 0;
+                if (state == BotState.LOOT && lootPhase == 0) {
+                    lootStuckCount++;
+                    if (lootStuckCount >= 2) {
+                        // Cannot reach this chest after repeated attempts.
+                        ignoreCurrentChest();
+                        return;
+                    }
+                }
             }
         } else {
             stuckTicks = 0;
@@ -679,6 +704,7 @@ public final class Bot {
         setRotation(yawTowards(chestCenter.getX() - npc.locX,
                 chestCenter.getZ() - npc.locZ), 0.0F);
         lookAt(chestCenter);
+        broadcastHeadRotation();
     }
 
     /**
@@ -738,11 +764,11 @@ public final class Bot {
 
         Location best = null;
         double bestDistance = CHEST_SCAN_RANGE_SQUARED;
-        int range = 12;
+        int range = CHEST_SCAN_RANGE;
 
         for (int dx = -range; dx <= range; dx++) {
             for (int dz = -range; dz <= range; dz++) {
-                for (int dy = -4; dy <= 4; dy++) {
+                for (int dy = -6; dy <= 6; dy++) {
                     Block block = world.getBlockAt(centerX + dx, centerY + dy, centerZ + dz);
                     if (!isChestBlock(block)) {
                         continue;
@@ -750,6 +776,13 @@ public final class Bot {
                     Location chestLocation = block.getLocation();
                     if (manager.isLooted(chestLocation)) {
                         continue;
+                    }
+                    Integer ignoredUntil = ignoredChests.get(keyOf(chestLocation));
+                    if (ignoredUntil != null) {
+                        if (ticks < ignoredUntil) {
+                            continue;
+                        }
+                        ignoredChests.remove(keyOf(chestLocation));
                     }
                     double distance = distanceSquared(self,
                             chestLocation.clone().add(0.5D, 0.5D, 0.5D));
@@ -763,6 +796,28 @@ public final class Bot {
         return best;
     }
 
+    private static String keyOf(Location location) {
+        return location.getBlockX() + "," + location.getBlockY() + ","
+                + location.getBlockZ();
+    }
+
+    /** Gives up on the current chest for a while (unreachable terrain). */
+    private void ignoreCurrentChest() {
+        if (targetChest != null) {
+            ignoredChests.put(keyOf(targetChest), ticks + CHEST_IGNORE_TICKS);
+            if (ignoredChests.size() > 64) {
+                ignoredChests.clear();
+            }
+            plugin.getLogger().info("[Bot] " + name + " 暂时放弃无法到达的箱子 ("
+                    + keyOf(targetChest) + ")。");
+        }
+        targetChest = null;
+        lootPhase = 0;
+        phaseTicks = 0;
+        lootStuckCount = 0;
+        enterState(BotState.IDLE);
+    }
+
     /**
      * Takes useful loot while the lid is open: better armor/weapon is equipped
      * (replaced piece stays), blocks feed the bridging supply, projectiles and
@@ -773,6 +828,7 @@ public final class Bot {
             return;
         }
         boolean nearMid = isNearMidIsland(targetChest);
+        int takenCount = 0;
         Block block = targetChest.getBlock();
         if (isChestBlock(block) && block.getState() instanceof Chest) {
             Chest chest = (Chest) block.getState();
@@ -786,6 +842,7 @@ public final class Bot {
                 int slotId = equipmentSlot(type);
                 if (slotId >= 0) {
                     if (isBetter(type, slotId)) {
+                        takenCount++;
                         ItemStack replaced = getEquippedItem(slotId);
                         net.minecraft.server.v1_8_R3.ItemStack nmsCopy =
                                 CraftItemStack.asNMSCopy(item);
@@ -803,17 +860,22 @@ public final class Bot {
                 } else if (isBridgeBlock(type)) {
                     bridgeBlocks = Math.min(bridgeBlocks + item.getAmount(), 512);
                     bridgeBlockMaterial = type;
+                    takenCount += item.getAmount();
                     inventory.setItem(slot, null);
                 } else if (isProjectile(type)) {
                     projectileCount += item.getAmount();
+                    takenCount += item.getAmount();
                     inventory.setItem(slot, null);
                 } else if (isFood(type)) {
                     foodCount += item.getAmount();
+                    takenCount += item.getAmount();
                     inventory.setItem(slot, null);
                 }
                 // Anything else (pearls, potions, bows, ...) stays in the chest.
             }
         }
+        plugin.getLogger().info("[Bot] " + name + " 已打开箱子 ("
+                + keyOf(targetChest) + ") 并取得 " + takenCount + " 件物品。");
         if (nearMid) {
             // Just took mid-island gear: worth another aggression roll.
             rollHunt();
@@ -1044,6 +1106,26 @@ public final class Bot {
         Location enemyLocation = getBukkitLocation(enemy);
         double distanceSquared = distanceSquared(getLocation(), enemyLocation);
 
+        // Track the target and give it a human-like reaction delay before the
+        // first swing.
+        String enemyName = enemy.getName();
+        if (!enemyName.equals(combatTargetName)) {
+            combatTargetName = enemyName;
+            reactionTicks = REACTION_TICKS_MIN + random.nextInt(REACTION_TICKS_EXTRA);
+        }
+
+        // Wall occlusion: without a clear line of sight between eyes the bot
+        // may not attack - it walks towards the enemy (movement is collision
+        // checked, so it will path around the wall like a player).
+        if (!npc.hasLineOfSight(enemy)) {
+            lookAt(enemyLocation);
+            broadcastHeadRotation();
+            if (distanceSquared > ATTACK_RANGE_SQUARED) {
+                moveTowards(enemyLocation, WALK_SPEED);
+            }
+            return;
+        }
+
         // Nearly dead: break off and run for the home island.
         if (getHealth() <= RETREAT_HEALTH_BELOW
                 && distanceSquared > ATTACK_RANGE_SQUARED) {
@@ -1051,7 +1133,9 @@ public final class Bot {
             return;
         }
 
+        // Head (and body) face the enemy at all times while fighting.
         lookAt(enemyLocation);
+        broadcastHeadRotation();
 
         // Ranged pressure: throw snowballs/eggs at a distant enemy, like
         // players do while chasing.
@@ -1067,10 +1151,28 @@ public final class Bot {
         if (distanceSquared > ATTACK_RANGE_SQUARED) {
             moveTowards(enemyLocation, WALK_SPEED);
         } else if (attackCooldown <= 0) {
-            npc.attack(enemy);
+            // Reaction delay on a fresh target.
+            if (reactionTicks > 0) {
+                reactionTicks--;
+                return;
+            }
+            // Always swing visibly; some swings deliberately miss (空刀).
             broadcast(new PacketPlayOutAnimation(npc, 0));
-            attackCooldown = ATTACK_INTERVAL;
+            attackCooldown = ATTACK_INTERVAL + random.nextInt(5);
+            if (random.nextDouble() < MISS_CHANCE) {
+                return;
+            }
+            npc.attack(enemy);
         }
+    }
+
+    /**
+     * Sends the head rotation packet directly so nearby clients see the head
+     * turn immediately (the entity tracker follows next tick as well).
+     */
+    private void broadcastHeadRotation() {
+        broadcast(new PacketPlayOutEntityHeadRotation(npc,
+                (byte) (int) (npc.aI * 256.0F / 360.0F)));
     }
 
     private void retreatFrom(Location enemyLocation) {
@@ -1203,6 +1305,9 @@ public final class Bot {
             Location chest = findNearestChest();
             if (chest != null) {
                 targetChest = chest;
+                lootPhase = 0;
+                phaseTicks = 0;
+                lootStuckCount = 0;
                 enterState(BotState.LOOT);
                 return;
             }
