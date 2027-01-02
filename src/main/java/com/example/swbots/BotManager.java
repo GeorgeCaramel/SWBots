@@ -1,5 +1,8 @@
 package com.example.swbots;
 
+import com.example.swbots.nms.NmsActionGateway;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import com.utils.BlockUtils;
 import com.utils.LocationUtils;
 import com.utils.StringUtils;
@@ -10,7 +13,9 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -22,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.logging.Level;
@@ -89,19 +95,41 @@ public final class BotManager implements Listener {
     private final Set<String> filledArenas = new HashSet<String>();
     /** Arenas whose current game already had its chest memory reset. */
     private final Set<String> startedGames = new HashSet<String>();
-    /** Bots currently holding an opening-rush slot (max 2 per game). */
-    private int earlyAttackers;
+    /** Opening-rush slots isolated by arena name. */
+    private final Map<String, Integer> earlyAttackersByArena =
+            new java.util.HashMap<String, Integer>();
     private final List<BukkitTask> respawnTasks = new ArrayList<BukkitTask>();
     private final Random random = new Random();
 
+    private final VanillaActionService actions;
+    private final PathPlanner pathPlanner;
+    private final Map<String, ChestLocator> chestLocators = new java.util.HashMap<String, ChestLocator>();
+    private final List<ExplosionMark> explosionMarks = new ArrayList<ExplosionMark>();
+
+    private static final class ExplosionMark {
+        final Location location;
+        final long expiresAt;
+        ExplosionMark(Location location, long expiresAt) {
+            this.location = location;
+            this.expiresAt = expiresAt;
+        }
+    }
+
+    private final BotDebugLogger debugLogger;
     private HSkyWarsHook hook;
-    private BukkitTask tickTask;
+    private Scheduler scheduler;
+    private long schedulerTick;
     private boolean shuttingDown;
 
     public BotManager(SkyWarsBots plugin, Settings settings) {
         this.plugin = plugin;
         this.settings = settings;
+        this.actions = new VanillaActionService(new NmsActionGateway(), settings.ai);
+        this.pathPlanner = new PathPlanner(settings.ai.path, settings.ai.update.asyncWorkers);
+        this.debugLogger = new BotDebugLogger(plugin);
     }
+
+    public BotDebugLogger getDebugLogger() { return debugLogger; }
 
     public Settings settings() {
         return settings;
@@ -109,13 +137,11 @@ public final class BotManager implements Listener {
 
     public void start() {
         this.hook = HSkyWarsHook.create(plugin);
+        debugLogger.log("MANAGER", "START", "BotManager.start HSkyWarsHook=" + (hook != null ? "已接入" : "未检测到HSkyWars")
+                + " 插件数据目录=" + plugin.getDataFolder().getAbsolutePath());
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
-            @Override
-            public void run() {
-                tickAll();
-            }
-        }, 1L, 1L);
+        this.scheduler = new Scheduler(plugin, this, settings.ai);
+        this.scheduler.start();
     }
 
     @EventHandler
@@ -236,12 +262,19 @@ public final class BotManager implements Listener {
                     random.nextDouble() - 0.5D);
             length = direction.length();
         }
+        debugLogger.log(bot.getName(), "DAMAGED", "受到 " + event.getDamager().getType()
+                + (event.getDamager() instanceof Player ? "(" + event.getDamager().getName() + ")" : "")
+                + " 伤害，基础伤害=" + String.format("%.2f", event.getDamage())
+                + " 最终伤害=" + String.format("%.2f", event.getFinalDamage())
+                + " 当前生命=" + String.format("%.2f", bot.getHealth())
+                + " 位置=" + bot.getLocation().getBlockX() + "," + bot.getLocation().getBlockY()
+                + "," + bot.getLocation().getBlockZ());
         double strength = 0.45D;
         bot.applyKnockback(direction.getX() / length * strength, 0.4D,
                 direction.getZ() / length * strength);
-        plugin.getLogger().info("[Bot] " + bot.getName() + " 受到 "
-                + String.format("%.1f", event.getFinalDamage()) + " 点伤害（来源: "
-                + event.getDamager().getType() + "），击退已应用。");
+        if (event.getDamager() instanceof Player) {
+            bot.noteAttacker((Player) event.getDamager());
+        }
     }
 
     private void tickAll() {
@@ -583,7 +616,7 @@ public final class BotManager implements Listener {
             return null;
         }
         reservedNames.add(name);
-        Bot bot = new Bot(plugin, this, npc, name, location.clone());
+        Bot bot = new Bot(plugin, this, com.example.swbots.nms.BotBody.wrap(npc), name, location.clone());
         bots.add(bot);
         return bot;
     }
@@ -648,7 +681,7 @@ public final class BotManager implements Listener {
         }
         reservedNames.remove(bot.getName());
         if (bot.isEarlyAttacker()) {
-            releaseEarlyAttacker();
+            releaseEarlyAttacker(bot.getArenaName());
         }
         bot.despawn();
 
@@ -688,13 +721,12 @@ public final class BotManager implements Listener {
             return;
         }
         try {
-            if (hook.isMember(bot.getArena(), bot.getCraftPlayer())) {
-                // removePlayer lets HSkyWars run its own checkWin, so a game
-                // full of bots still ends properly when bots are defeated.
-                hook.removePlayer(bot.getArena(), bot.getCraftPlayer());
-            }
+            // Administrative cleanup must NOT call Arena.removePlayer/checkWin:
+            // doing that for every bot on /swbots clear or server shutdown caused
+            // false solo-win events and lobby teleports (seen in server logs).
+            hook.detachParticipant(bot.getArena(), bot.getCraftPlayer(), true);
         } catch (Exception exception) {
-            plugin.getLogger().warning("[Bot] 将 " + bot.getName() + " 从 HSkyWars 移除失败: "
+            plugin.getLogger().warning("[Bot] 清理 " + bot.getName() + " 的 HSkyWars 数据失败: "
                     + StringUtils.rootMessage(exception));
         }
     }
@@ -705,8 +737,9 @@ public final class BotManager implements Listener {
             return;
         }
         if (bot.isEarlyAttacker()) {
-            releaseEarlyAttacker();
+            releaseEarlyAttacker(bot.getArenaName());
         }
+        removeFromArenaQuietly(bot);
         bot.despawn();
         reservedNames.remove(bot.getName());
         plugin.getLogger().info("[Bot] " + bot.getName() + " 已被移出竞技场 "
@@ -717,36 +750,191 @@ public final class BotManager implements Listener {
     /** First bot of an arena to observe the game starting resets chest memory. */
     public void onArenaGameStarted(Bot bot) {
         if (startedGames.add(bot.getArenaName())) {
-            // HSkyWars refills every chest at game start; forget last round.
             lootedChests.clear();
-            earlyAttackers = 0;
+            earlyAttackersByArena.put(bot.getArenaName(), Integer.valueOf(0));
+            ChestLocator locator = chestLocators.get(bot.getArenaName());
+            if (locator != null) {
+                locator.markRefilled();
+            }
             plugin.getLogger().info("[Bot] 竞技场 " + bot.getArenaName()
                     + " 已开局，Bot 开始行动（当前共 " + bots.size() + " 个 Bot）。");
         }
     }
 
-    /**
-     * Opening stage rush control: at most two bots per game may rush a
-     * nearby player without gear, and only after winning a 10% roll.
-     */
     public synchronized boolean claimEarlyAttacker() {
-        if (earlyAttackers >= 2) {
+        return claimEarlyAttacker(null);
+    }
+
+    public synchronized boolean claimEarlyAttacker(String arenaName) {
+        String key = arenaName == null ? "" : arenaName;
+        Integer count = earlyAttackersByArena.get(key);
+        int value = count == null ? 0 : count.intValue();
+        if (value >= 2) {
             return false;
         }
-        earlyAttackers++;
+        earlyAttackersByArena.put(key, Integer.valueOf(value + 1));
         return true;
     }
 
     /** Frees an opening-rush slot (bot died or left the arena). */
     public synchronized void releaseEarlyAttacker() {
-        earlyAttackers = Math.max(0, earlyAttackers - 1);
+        releaseEarlyAttacker(null);
+    }
+
+    public synchronized void releaseEarlyAttacker(String arenaName) {
+        String key = arenaName == null ? "" : arenaName;
+        Integer count = earlyAttackersByArena.get(key);
+        int value = count == null ? 0 : count.intValue();
+        earlyAttackersByArena.put(key, Integer.valueOf(Math.max(0, value - 1)));
     }
 
     /** Arena went back to waiting; the next game start may reset chests again. */
     public void onArenaWaiting(String arenaName) {
         if (arenaName != null) {
             startedGames.remove(arenaName);
+            ChestLocator locator = chestLocators.get(arenaName);
+            if (locator != null) locator.markRefilled();
         }
+    }
+
+    public VanillaActionService getActions() { return actions; }
+
+    /** Identity check for managed fake players (not used to distinguish via packets). */
+    public boolean isManagedBot(Player player) {
+        return findBotByPlayer(player) != null;
+    }
+
+    private Bot findBotByPlayer(Player player) {
+        if (player == null) return null;
+        for (Bot bot : bots) {
+            if (bot.getCraftPlayer() == player
+                    || bot.getCraftPlayer().getUniqueId().equals(player.getUniqueId())) {
+                return bot;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Keep HSkyWars' normal PlayerDeathEvent processing (kill credit, checkWin),
+     * then remove the fake NPC after HSkyWars' 1-tick respawn/spectator task has
+     * run, so it cannot respawn as a ghost or remain in cached/spectator lists.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onBotPlayerDeath(final PlayerDeathEvent event) {
+        final Player deadPlayer = event.getEntity();
+        final Bot bot = findBotByPlayer(deadPlayer);
+        if (bot == null || bot.isDeathCleanupPending()) {
+            return;
+        }
+        bot.markDeathCleanupPending();
+        debugLogger.log(bot.getName(), "DEATH_EVENT", "触发 PlayerDeathEvent，最后伤害来源="
+                + (event.getEntity().getLastDamageCause() != null
+                    ? event.getEntity().getLastDamageCause().getCause() : "?")
+                + " 死亡位置=" + deadPlayer.getLocation().getBlockX() + ","
+                + deadPlayer.getLocation().getBlockY() + "," + deadPlayer.getLocation().getBlockZ());
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        event.setDeathMessage(null);
+
+        final Object arenaObj = bot.getArena();
+        final List<Player> survivalByOnlineList = new ArrayList<Player>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!isManagedBot(online) && online.isOnline() && !online.isDead()
+                    && online.getGameMode() == org.bukkit.GameMode.SURVIVAL
+                    && online.getWorld() != null && online.getWorld().equals(deadPlayer.getWorld())) {
+                survivalByOnlineList.add(online);
+            }
+        }
+
+        BukkitTask cleanupTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+            @Override public void run() {
+                if (bot.isRemoved()) return;
+                bots.remove(bot);
+                reservedNames.remove(bot.getName());
+                if (bot.isEarlyAttacker()) releaseEarlyAttacker(bot.getArenaName());
+                if (hook != null && arenaObj != null) {
+                    // Remove residual entries added by HSkyWars SpectatorListener
+                    // and reset HData without invoking checkWin or GameLeaveEvent.
+                    hook.detachParticipant(arenaObj, deadPlayer, true);
+                }
+                bot.despawn();
+                plugin.getLogger().info("[Bot] " + bot.getName()
+                        + " 已在死亡结算后移除假人实体（保留击杀统计/胜负判定）。");
+            }
+        }, 2L);
+        respawnTasks.add(cleanupTask);
+
+        // hsw_hytsw_addon counts Bukkit.getOnlinePlayers() survival players on
+        // ANY PlayerDeathEvent. When only 1 real player is in the world, bot death
+        // can make that addon turn the surviving human into SPECTATOR at +20 ticks.
+        if (!survivalByOnlineList.isEmpty()) {
+            BukkitTask guardTask = Bukkit.getScheduler().runTaskLater(plugin, new Runnable() {
+                @Override public void run() {
+                    if (hook == null || arenaObj == null || shuttingDown) return;
+                    for (Player p : survivalByOnlineList) {
+                        if (p.isOnline() && !p.isDead()
+                                && p.getGameMode() == org.bukkit.GameMode.SPECTATOR
+                                && "INGAME".equals(hook.state(arenaObj))
+                                && hook.isMember(arenaObj, p)) {
+                            p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+                            plugin.getLogger().info("[兼容] 外部 hsw 插件因假人死亡把真人 "
+                                    + p.getName() + " 误设为观察者，已恢复其生存模式。");
+                        }
+                    }
+                }
+            }, 23L);
+            respawnTasks.add(guardTask);
+        }
+    }
+    public PathPlanner getPathPlanner() { return pathPlanner; }
+
+    public void onServerTick(long tick) {
+        this.schedulerTick = tick;
+        if (tick % 20L == 0L) {
+            for (int i = explosionMarks.size() - 1; i >= 0; i--) {
+                if (explosionMarks.get(i).expiresAt < tick) explosionMarks.remove(i);
+            }
+        }
+    }
+
+    public long getSchedulerTick() { return schedulerTick; }
+
+    /** Returns an arena-local locator (never shares loot memory across rooms). */
+    public ChestLocator getChestLocator(String arenaName, Location center, Location fallback) {
+        String key = arenaName == null ? "legacy" : arenaName;
+        Location anchor = center != null && center.getWorld() != null ? center : fallback;
+        ChestLocator locator = chestLocators.get(key);
+        if (locator == null || !locator.getAnchorWorldName().equals(anchor.getWorld().getName())) {
+            locator = new ChestLocator(key, anchor, settings.ai);
+            locator.forceRefresh(schedulerTick, 0L);
+            chestLocators.put(key, locator);
+        }
+        return locator;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        recordExplosion(event.getLocation());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        recordExplosion(event.getBlock().getLocation());
+    }
+
+    private void recordExplosion(Location location) {
+        explosionMarks.add(new ExplosionMark(location.clone(), schedulerTick + 200L));
+        if (explosionMarks.size() > 200) explosionMarks.remove(0);
+    }
+
+    /** Main-thread snapshot of active explosion locations for async A*. */
+    public List<Location> getExplosionLocations() {
+        List<Location> result = new ArrayList<Location>();
+        for (ExplosionMark mark : explosionMarks) {
+            if (mark.expiresAt >= schedulerTick) result.add(mark.location.clone());
+        }
+        return result;
     }
 
     public boolean isLooted(Location chestLocation) {
@@ -785,14 +973,20 @@ public final class BotManager implements Listener {
         lootedChests.clear();
         filledArenas.clear();
         startedGames.clear();
+        earlyAttackersByArena.clear();
+        chestLocators.clear();
+        explosionMarks.clear();
     }
 
     public void shutdown() {
         shuttingDown = true;
-        if (tickTask != null) {
-            tickTask.cancel();
-            tickTask = null;
+        if (scheduler != null) {
+            scheduler.stop();
+            scheduler = null;
         }
+        pathPlanner.shutdown();
         clearAll();
+        debugLogger.log("MANAGER", "SHUTDOWN", "BotManager 关闭，所有 Bot 已清理");
+        debugLogger.close();
     }
 }

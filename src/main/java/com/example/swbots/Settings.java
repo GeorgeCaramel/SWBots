@@ -25,15 +25,19 @@ public final class Settings {
     public final boolean infiniteBridgeBlocks;
     /** Chance for a geared bot to actively hunt a player at each decision point. */
     public final double huntChance;
+    /** Structured AI, scheduling and legality settings. */
+    public final Config ai;
 
     private Settings(int maxTotalPlayers, int targetPlayers, boolean autoRefillOnQuit,
-                     int refillDelayTicks, boolean infiniteBridgeBlocks, double huntChance) {
+                     int refillDelayTicks, boolean infiniteBridgeBlocks, double huntChance,
+                     JavaPlugin plugin) {
         this.maxTotalPlayers = maxTotalPlayers;
         this.targetPlayers = targetPlayers;
         this.autoRefillOnQuit = autoRefillOnQuit;
         this.refillDelayTicks = refillDelayTicks;
         this.infiniteBridgeBlocks = infiniteBridgeBlocks;
         this.huntChance = huntChance;
+        this.ai = Config.load(plugin.getConfig());
     }
 
     public static Settings load(JavaPlugin plugin) {
@@ -45,7 +49,7 @@ public final class Settings {
         int delay = clamp(config.getInt("refill-delay-ticks", 60), 1, 400);
         boolean infiniteBlocks = config.getBoolean("infinite-bridge-blocks", false);
         double huntChance = clamp(config.getDouble("hunt-chance", 0.10D), 0.0D, 1.0D);
-        return new Settings(maxTotal, target, autoRefill, delay, infiniteBlocks, huntChance);
+        return new Settings(maxTotal, target, autoRefill, delay, infiniteBlocks, huntChance, plugin);
     }
 
     private static int clamp(int value, int min, int max) {

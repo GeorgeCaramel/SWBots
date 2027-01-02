@@ -1,27 +1,108 @@
 # ------------------------------------------------------------
-# SkyWarsBots 配置文件
+# SkyWarsBots 配置文件 (v1.3)
 # ------------------------------------------------------------
 
+# 独立调试日志：plugins/SkyWarsBots/botdebug.log（每次启动插件时重写，逐行实时落盘）
+debug:
+  enabled: true
+
 # 单个竞技场的游玩人数上限（包含服主本人、所有真实玩家与 Bot）。
-# Bot 补位永远不会让总人数超过该值，也不会超过竞技场自身配置的上限。
 max-total-players: 16
-
 # /swbots full 的补位目标人数。
-# 实际目标会被 max-total-players 与竞技场自身的 maxPlayers 截断，
-# 并且绝不会低于开局所需人数（min_players）。
 target-players: 16
-
-# 真实玩家在等待/倒计时阶段退出后，是否自动为该竞技场补 Bot 保持开局人数。
-# 仅对执行过 /swbots full 且仍有真实玩家留守的竞技场生效。
+# 真实玩家退出后自动补位（仅对已执行 full 且仍有真人的竞技场）。
 auto-refill-on-quit: true
-
-# 真实玩家退出后延迟多少 tick 再检查是否需要补位。
 refill-delay-ticks: 60
-
-# true : Bot 使用不消耗的方块搭路。
-# false: Bot 必须先从箱子拾取方块才能搭路，耗尽后不再搭路（默认，更贴近真实玩家）。
+# true: 无限搭路方块；false: 消耗从箱子拾取的方块。
 infinite-bridge-blocks: false
-
-# 已集齐基础装备（武器+护甲）的 Bot 在每次行动决策时的主动寻战概率。
-# 0.10 即约 10%；设为 0 可关闭主动寻战。
+# 保留的主动追击倾向参数（近距离敌对玩家仲裁优先）。
 hunt-chance: 0.10
+
+# 调度、全局 tick 预算与寻路线程池
+update:
+  decision-interval-ticks: 2
+  tick-budget-ms: 3.0
+  max-active-bots: 16
+  async-workers: 1
+  path-min-replan-cooldown-ticks: 20
+
+# 开箱会话与逐件穿戴节奏
+loot:
+  initial-chest-select-timeout-ticks: 10
+  take-interval-ms: [150, 350]
+  equip-interval-ms: [120, 350]
+  first-open-delay-ms: [200, 450]
+  max-session-ticks: 160
+  split-large-stacks: true
+  split-min: 1
+  split-max: 8
+  cross-island-gain-ratio: 1.5
+  interaction-reach: 4.0
+  base-chest-gain: 60.0
+  mid-chest-bonus: 40.0
+
+# 网格 A* 代价与重规划条件
+path:
+  cost-walk: 1.0
+  cost-jump: 2.0
+  cost-place: 15.0
+  cost-break: 20.0
+  # 默认关闭 Bot 主动拆方块；关闭时仅保留搜索接口不执行破坏
+  allow-break-actions: false
+  cliff-edge-penalty: 4.0
+  replan-enemy-distance: 12.0
+  replan-gap-lookahead: 3
+  replan-min-blocks: 8
+  replan-health-ratio: 0.60
+  max-search-radius: 24
+
+# 蹲搭：6-8 CPS 带抖动，1 秒窗口硬上限 12 CPS，Shift 与放置相差 1-2 tick
+bridge:
+  target-cps: [6.0, 8.0]
+  target-cps-min: 6.0
+  target-cps-max: 8.0
+  shift-place-sync-min-ticks: 1
+  shift-place-sync-max-ticks: 2
+  pitch-min: 72.0
+  pitch-max: 82.0
+  yaw-drift-deg: 3.0
+  min-blocks-commit: 12
+  max-enemies-to-continue: 1
+  place-reach: 4.0
+
+# 战斗：逐 tick 朝向插值、1.8 受伤无敌帧窗口与攻击后惯性
+combat:
+  max-engage-range: 20.0
+  human-acquire-range: 36.0
+  melee-reach: 2.9
+  base-interval-min-ticks: 10
+  base-interval-max-ticks: 13
+  random-extra-ticks: 3
+  post-hit-hold-min-ticks: 3
+  post-hit-hold-max-ticks: 6
+  turn-speed-min: 12.0
+  turn-speed-max: 28.0
+  retreat-health: 6.0
+  eat-health-below: 12.0
+  projectile-min-interval-ticks: 30
+  projectile-max-interval-ticks: 42
+  react-min-ticks: 8
+  react-extra-ticks: 8
+
+# 空岛时间线（相对 INGAME 秒数）
+schedule-rules:
+  airdrop-listen-after-seconds: 40
+  explosion-avoid-after-seconds: 180
+  chest-refill-second-sweep-seconds: 210
+  mid-over-defend-cost-ratio: 0.8
+  retreat-min-blocks: 12
+  retreat-enemy-count: 2
+
+movement:
+  walk-speed: 0.215
+  bridge-speed: 0.065
+  sprint-speed: 0.28
+  max-horizontal-delta-per-tick: 0.36
+  rotation-interpolate-every-tick: true
+
+# 本插件不内置反作弊逻辑；假人移动由 NMS 碰撞与重力积分驱动。

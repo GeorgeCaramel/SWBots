@@ -3,8 +3,10 @@ package com.example.swbots;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -70,6 +72,12 @@ final class HSkyWarsHook {
     private final Method removePlayer;
     private final Method getSpawnpoints;
     private final Method spawnGetLocation;
+    private final Method getArenaChests;
+    private final Method getCached;
+    private final Method getSpectators;
+    private final Method setChestOpened;
+    private final Method resetGame;
+    private final Field chestGameInventoryField;
     private final Method getWaitting;
     private final Method getSpectator;
     // Used to read the spawn location HSkyWars assigned to a joined player.
@@ -122,6 +130,15 @@ final class HSkyWarsHook {
         this.getWaitting = arenaClass.getMethod("getWaitting");
         this.getSpectator = arenaClass.getMethod("getSpectator");
         this.spawnGetLocation = spawnClass.getMethod("getLocation");
+        this.getArenaChests = arenaClass.getMethod("getArenaChests");
+        this.getCached = arenaClass.getMethod("getCached");
+        this.getSpectators = arenaClass.getMethod("getSpectators");
+
+        Class<?> chestGameClass = Class.forName(
+                "com.axeelheaven.hskywars.arenas.chests.ChestGame", true, loader);
+        this.chestGameInventoryField = chestGameClass.getDeclaredField("inventory");
+        this.chestGameInventoryField.setAccessible(true);
+        this.setChestOpened = chestGameClass.getMethod("setOpened", boolean.class);
 
         // GameManager.getData(Player) -> HData, HData.getObject(DataType).
         // ARENA_SPAWN holds the cage location that addPlayer assigned to the
@@ -134,6 +151,7 @@ final class HSkyWarsHook {
         Class<?> dataTypeClass = Class.forName(
                 "com.axeelheaven.hskywars.database.DataType", true, loader);
         this.getObject = dataClass.getMethod("getObject", dataTypeClass);
+        this.resetGame = dataClass.getMethod("resetGame");
         this.arenaSpawnKey = dataTypeClass.getField("ARENA_SPAWN").get(null);
     }
 
@@ -320,6 +338,126 @@ final class HSkyWarsHook {
         } catch (Exception exception) {
             plugin.getLogger().warning("HSkyWars removePlayer failed for "
                     + player.getName() + ": " + exception);
+        }
+    }
+
+    /**
+     * After RIGHT_CLICK_BLOCK has run, HSkyWars stores the lazily refilled
+     * ChestGame in arena.getArenaChests() (keyed by the clicked block Location).
+     * ChestGame has no public getInventory(), so read its inventory field.
+     */
+    Inventory getRefilledChestInventory(Object arena, Location exactBlockLocation) {
+        try {
+            Object raw = invoke(getArenaChests, arena);
+            if (!(raw instanceof Map)) {
+                return null;
+            }
+            Object chestGame = ((Map<?, ?>) raw).get(exactBlockLocation);
+            if (chestGame == null) {
+                return null;
+            }
+            Object value = chestGameInventoryField.get(chestGame);
+            return value instanceof Inventory ? (Inventory) value : null;
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("读取 HSkyWars ChestGame 库存失败: " + throwable);
+            return null;
+        }
+    }
+
+    /**
+     * Fallback refill via HSkyWars' own ChestGame API when the synthetic
+     * PlayerInteractEvent was cancelled/ignored and left the chest empty.
+     */
+    Inventory refillChestDirectly(Object arena, Location blockLocation) {
+        try {
+            Plugin hswPlugin = Bukkit.getPluginManager().getPlugin("HSkyWars");
+            if (hswPlugin == null || arena == null || blockLocation == null) {
+                return null;
+            }
+            ClassLoader loader = hswPlugin.getClass().getClassLoader();
+            Class<?> chestGameClass = Class.forName(
+                    "com.axeelheaven.hskywars.arenas.chests.ChestGame", true, loader);
+            Object chestGame = null;
+            for (java.lang.reflect.Constructor<?> ctor : chestGameClass.getConstructors()) {
+                Class<?>[] params = ctor.getParameterTypes();
+                if (params.length == 3 && params[2] == Location.class
+                        && params[1].isAssignableFrom(arena.getClass())
+                        && params[0].isAssignableFrom(hswPlugin.getClass())) {
+                    chestGame = ctor.newInstance(hswPlugin, arena, blockLocation.clone());
+                    break;
+                }
+            }
+            if (chestGame == null) {
+                return null;
+            }
+            Object refilled = chestGameClass.getMethod("refill").invoke(chestGame);
+            Object target = refilled != null ? refilled : chestGame;
+            Object mapObj = invoke(getArenaChests, arena);
+            if (mapObj instanceof Map) {
+                ((Map<Object, Object>) mapObj).put(blockLocation, target);
+            }
+            Object inv = chestGameInventoryField.get(target);
+            return inv instanceof Inventory ? (Inventory) inv : null;
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("ChestGame 直接补货兜底失败: " + throwable);
+            return null;
+        }
+    }
+
+    void markChestGameOpened(Object arena, Location exactBlockLocation, boolean opened) {
+        try {
+            Object raw = invoke(getArenaChests, arena);
+            if (raw instanceof Map) {
+                Object chestGame = ((Map<?, ?>) raw).get(exactBlockLocation);
+                if (chestGame != null) {
+                    invoke(setChestOpened, chestGame, Boolean.valueOf(opened));
+                }
+            }
+        } catch (Throwable ignored) {
+            // Lid flag is cosmetic/bookkeeping; container transfer still works.
+        }
+    }
+
+    /**
+     * Detaches a fake player from arena/cached/spectator lists and resets its
+     * HData WITHOUT calling Arena.removePlayer (which teleports to lobby, fires
+     * GameLeaveEvent and runs checkWin on shutdown/clearAll).
+     */
+    void detachParticipant(Object arena, Player player, boolean resetData) {
+        try {
+            removeFromList(invoke(getPlayers, arena), player);
+            removeFromList(invoke(getCached, arena), player);
+            removeFromList(invoke(getSpectators, arena), player);
+
+            Plugin pluginRef = Bukkit.getPluginManager().getPlugin("HSkyWars");
+            if (pluginRef != null) {
+                ClassLoader loader = pluginRef.getClass().getClassLoader();
+                Class<?> spectatorClass = Class.forName(
+                        "com.axeelheaven.hskywars.listeners.SpectatorListener", true, loader);
+                Object instance = spectatorClass.getMethod("getInstance").invoke(null);
+                Object globalList = spectatorClass.getMethod("getSpectator").invoke(instance);
+                removeFromList(globalList, player);
+            }
+            if (resetData) {
+                Object data = invoke(getData, gameManager, player);
+                if (data != null) {
+                    invoke(resetGame, data);
+                }
+            }
+        } catch (Throwable throwable) {
+            plugin.getLogger().warning("清理假人 HSkyWars 成员数据失败: " + throwable);
+        }
+    }
+
+    private static void removeFromList(Object raw, Player player) {
+        if (raw instanceof List) {
+            // Remove matching references/equality entries safely via snapshot.
+            List<Object> copy = new ArrayList<Object>((List<?>) raw);
+            for (Object entry : copy) {
+                if (player.equals(entry)) {
+                    ((List<?>) raw).remove(entry);
+                }
+            }
         }
     }
 

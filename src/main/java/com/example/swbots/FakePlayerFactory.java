@@ -86,7 +86,7 @@ public final class FakePlayerFactory {
                 location.getYaw(), location.getPitch());
         npc.yaw = location.getYaw();
         npc.pitch = location.getPitch();
-        npc.aI = location.getYaw();
+        npc.aK = location.getYaw();
         npc.setHealth(20.0F);
         npc.setSneaking(false);
 
@@ -122,7 +122,7 @@ public final class FakePlayerFactory {
         }
         npc.setPositionRotation(to.getX(), to.getY(), to.getZ(),
                 to.getYaw(), to.getPitch());
-        npc.aI = to.getYaw();
+        npc.aK = to.getYaw();
     }
 
     public static void remove(EntityPlayer npc) {
