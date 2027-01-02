@@ -106,3 +106,11 @@ movement:
   rotation-interpolate-every-tick: true
 
 # 本插件不内置反作弊逻辑；假人移动由 NMS 碰撞与重力积分驱动。
+
+# 近战偏好交战距离（1.8.8/1.8.9 原版攻击上限 3.0 格，范围限制在 1.5–3.0）
+minReach: 1.5
+maxReach: 3.0
+
+# 作战倾向百分比：内斗(bot-infight) + 打真人(bot-human)，剩余百分比为“当傻子”自由闲逛/发呆
+bot-infight-percent: 75
+bot-human-percent: 5

@@ -76,6 +76,8 @@ final class HSkyWarsHook {
     private final Method getCached;
     private final Method getSpectators;
     private final Method setChestOpened;
+    private final Method openChestGameMethod;
+    private final Method isChestGameOpenedMethod;
     private final Method resetGame;
     private final Field chestGameInventoryField;
     private final Method getWaitting;
@@ -139,6 +141,8 @@ final class HSkyWarsHook {
         this.chestGameInventoryField = chestGameClass.getDeclaredField("inventory");
         this.chestGameInventoryField.setAccessible(true);
         this.setChestOpened = chestGameClass.getMethod("setOpened", boolean.class);
+        this.openChestGameMethod = chestGameClass.getMethod("open", boolean.class);
+        this.isChestGameOpenedMethod = chestGameClass.getMethod("isOpened");
 
         // GameManager.getData(Player) -> HData, HData.getObject(DataType).
         // ARENA_SPAWN holds the cage location that addPlayer assigned to the
@@ -402,6 +406,51 @@ final class HSkyWarsHook {
             plugin.getLogger().warning("ChestGame 直接补货兜底失败: " + throwable);
             return null;
         }
+    }
+
+    /** True when ChestGame is already registered in arena.getArenaChests() (i.e. opened at least once). */
+    boolean hasChestGame(Object arena, Location exactBlockLocation) {
+        try {
+            if (arena == null || exactBlockLocation == null) return false;
+            Object raw = invoke(getArenaChests, arena);
+            return raw instanceof Map && ((Map<?, ?>) raw).containsKey(exactBlockLocation);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Reads ChestGame.isOpened() (stays true once HSkyWars open(true) has run). */
+    boolean isChestGameOpened(Object arena, Location exactBlockLocation) {
+        try {
+            Object chestGame = getChestGameObject(arena, exactBlockLocation);
+            if (chestGame == null) return false;
+            Object value = isChestGameOpenedMethod.invoke(chestGame);
+            return Boolean.TRUE.equals(value);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Calls HSkyWars' own ChestGame.open(true): opens lid via HSkyWars NMS and
+     * sets opened=true so the chest visibly remains open like real-player looted chests.
+     */
+    void keepChestGameOpen(Object arena, Location exactBlockLocation) {
+        try {
+            Object chestGame = getChestGameObject(arena, exactBlockLocation);
+            if (chestGame != null) {
+                openChestGameMethod.invoke(chestGame, Boolean.TRUE);
+            }
+        } catch (Throwable ignored) {
+            markChestGameOpened(arena, exactBlockLocation, true);
+        }
+    }
+
+    private Object getChestGameObject(Object arena, Location exactBlockLocation) {
+        if (arena == null || exactBlockLocation == null) return null;
+        Object raw = invoke(getArenaChests, arena);
+        if (!(raw instanceof Map)) return null;
+        return ((Map<?, ?>) raw).get(exactBlockLocation);
     }
 
     void markChestGameOpened(Object arena, Location exactBlockLocation, boolean opened) {

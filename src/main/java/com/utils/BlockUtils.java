@@ -6,35 +6,48 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 
 /**
- * Block state checks shared by bot physics (collision, edge support) and
- * bot spawning (finding a free spot).
- *
- * <p>The 1x2 column test was previously duplicated between {@code Bot}
- * (movement collision) and {@code BotManager} (spawn placement), with
- * identical semantics.</p>
+ * Block state checks shared by bot physics and placement safety checks.
+ * Partial-height blocks (slabs, stairs) have isSolid()==true in 1.8, but their
+ * collision height is 0.5 blocks; canFitPlayer models them by vertical interval
+ * and leaves a 0.52 block step-up allowance so NMS auto-step can climb them.
  */
 public final class BlockUtils {
 
     private BlockUtils() {
     }
 
-    /** True when the block is not air and has a solid collision box. */
     public static boolean isSolid(Block block) {
         Material type = block.getType();
         return type != Material.AIR && type.isSolid();
     }
 
-    /** True for a regular chest or a trapped chest. */
-    public static boolean isChest(Block block) {
-        return block.getType() == Material.CHEST
-                || block.getType() == Material.TRAPPED_CHEST;
+    public static boolean isStairs(Material type) {
+        return type != null && type.name().contains("STAIRS");
     }
 
-    /**
-     * A 1.8 player body fits in a 1x2 column: both the feet block and the
-     * head block must be non-solid to stand/move there. This is what stops
-     * bots from walking through walls.
-     */
+    /** True for single half-height slabs (NOT double slabs which are full cubes). */
+    public static boolean isSingleSlab(Material type) {
+        if (type == null) return false;
+        String n = type.name();
+        if (n.startsWith("DOUBLE_")) return false;
+        return n.equals("STEP") || n.equals("WOOD_STEP") || n.equals("STONE_SLAB2")
+                || n.endsWith("_SLAB");
+    }
+
+    /** True for stairs or single slabs that require 0.5 step-up instead of a full jump. */
+    public static boolean isPartialBlock(Material type) {
+        return isStairs(type) || isSingleSlab(type);
+    }
+
+    public static boolean isFullCube(Block block) {
+        Material t = block.getType();
+        return t != Material.AIR && t.isSolid() && !isPartialBlock(t);
+    }
+
+    public static boolean isChest(Block block) {
+        return block.getType() == Material.CHEST || block.getType() == Material.TRAPPED_CHEST;
+    }
+
     public static boolean canStandAt(World world, double x, double y, double z) {
         int bx = (int) Math.floor(x);
         int by = (int) Math.floor(y);
@@ -43,21 +56,71 @@ public final class BlockUtils {
                 && !world.getBlockAt(bx, by + 1, bz).getType().isSolid();
     }
 
-    /** True when the block right below {@code (x, y, z)} is solid. */
     public static boolean hasSolidBelow(World world, double x, double y, double z) {
-        int supportY = (int) Math.floor(y) - 1;
-        return world.getBlockAt((int) Math.floor(x), supportY, (int) Math.floor(z))
-                .getType().isSolid();
+        // floor(y - 0.05) handles fractional feet on slabs/stairs (e.g. y=106.5 -> block 106).
+        int supportY = (int) Math.floor(y - 0.05D);
+        Material t = world.getBlockAt((int) Math.floor(x), supportY, (int) Math.floor(z)).getType();
+        return t.isSolid();
     }
 
     /**
-     * Finds a verified open 1x2 standing spot within 1-2 blocks horizontally of
-     * a chest, whose eye position is within {@code maxEyeDistance} of chest center.
+     * Checks player 0.6x1.8 clearance with slab/stair half-height intervals.
+     * Blocks whose top is <= y+0.52 are treated as auto-steppable by NMS move.
      */
-    public static Location findChestStandSpot(Block chest, double maxEyeDistance) {
-        if (chest == null) {
-            return null;
+    public static boolean canFitPlayer(World world, double x, double y, double z) {
+        if (world == null) return false;
+        double minX = x - 0.28D, maxX = x + 0.28D;
+        double minY = y + 0.52D, maxY = y + 1.80D;
+        double minZ = z - 0.28D, maxZ = z + 0.28D;
+        for (int bx = (int) Math.floor(minX); bx <= (int) Math.floor(maxX); bx++) {
+            for (int bz = (int) Math.floor(minZ); bz <= (int) Math.floor(maxZ); bz++) {
+                for (int by = (int) Math.floor(y); by <= (int) Math.floor(maxY); by++) {
+                    Block b = world.getBlockAt(bx, by, bz);
+                    Material t = b.getType();
+                    if (!t.isSolid()) continue;
+                    double bBot = by;
+                    double bTop = by + 1.0D;
+                    if (isSingleSlab(t)) {
+                        if ((b.getData() & 0x08) != 0) bBot = by + 0.5D;
+                        else bTop = by + 0.5D;
+                    } else if (isStairs(t)) {
+                        bTop = by + 0.5D;
+                    }
+                    if (bTop > minY && bBot < maxY) return false;
+                }
+            }
         }
+        return true;
+    }
+
+    public static boolean isSafeStandSpot(World world, double x, double y, double z) {
+        return hasSolidBelow(world, x, y, z) && canFitPlayer(world, x, y, z);
+    }
+
+    public static Location findSafeStandNear(Location origin, int horizontalRadius, int downRange, int upRange) {
+        if (origin == null || origin.getWorld() == null) return null;
+        World world = origin.getWorld();
+        int ox = origin.getBlockX();
+        int oz = origin.getBlockZ();
+        int oy = (int) Math.floor(origin.getY());
+        for (int dy = upRange; dy >= -downRange; dy--) {
+            for (int r = 0; r <= horizontalRadius; r++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        double px = ox + dx + 0.5D, py = oy + dy, pz = oz + dz + 0.5D;
+                        if (isSafeStandSpot(world, px, py, pz)) {
+                            return new Location(world, px, py, pz);
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    public static Location findChestStandSpot(Block chest, double maxEyeDistance) {
+        if (chest == null) return null;
         World world = chest.getWorld();
         double maxEyeSq = maxEyeDistance * maxEyeDistance;
         for (int radius = 1; radius <= 2; radius++) {
@@ -68,15 +131,11 @@ public final class BlockUtils {
                     int z = chest.getZ() + dz;
                     for (int dy = 0; dy <= 1; dy++) {
                         int y = chest.getY() + dy;
-                        if (world.getBlockAt(x, y - 1, z).getType().isSolid()
-                                && world.getBlockAt(x, y, z).getType() == Material.AIR
-                                && world.getBlockAt(x, y + 1, z).getType() == Material.AIR) {
+                        if (isSafeStandSpot(world, x + 0.5D, y, z + 0.5D)) {
                             Location spot = new Location(world, x + 0.5D, y, z + 0.5D);
                             Location eye = spot.clone().add(0.0D, 1.62D, 0.0D);
                             Location mid = chest.getLocation().add(0.5D, 0.5D, 0.5D);
-                            if (eye.distanceSquared(mid) <= maxEyeSq) {
-                                return spot;
-                            }
+                            if (eye.distanceSquared(mid) <= maxEyeSq) return spot;
                         }
                     }
                 }
@@ -85,14 +144,14 @@ public final class BlockUtils {
         return null;
     }
 
-    /** True when there is solid floor directly below or 1 block below the next step. */
-    public static boolean hasGroundAhead(org.bukkit.Location self, double dirX, double dirZ) {
+    public static boolean hasGroundAhead(Location self, double dirX, double dirZ) {
         World world = self.getWorld();
         int bx = (int) Math.floor(self.getX() + dirX * 0.5D);
         int by = (int) Math.floor(self.getY());
         int bz = (int) Math.floor(self.getZ() + dirZ * 0.5D);
         return world.getBlockAt(bx, by - 1, bz).getType().isSolid()
                 || (world.getBlockAt(bx, by - 2, bz).getType().isSolid()
-                    && !world.getBlockAt(bx, by, bz).getType().isSolid());
+                    && !world.getBlockAt(bx, by, bz).getType().isSolid())
+                || isPartialBlock(world.getBlockAt(bx, by, bz).getType());
     }
 }

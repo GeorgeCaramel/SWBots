@@ -1,5 +1,8 @@
 # SkyWarsBots
 
+> **当前构建版本：v1.4.0（练习靶子 + 中岛搭桥）**
+> 流程：本岛按最近未开箱子做本地网格 A* 寻路（`LocalNavigator`）拿武器、护甲与桥块（`ItemUtils.lootBridgeBlocks`）→ 桥块 ≥24 转 `BRIDGE_TO_MID`，由 `SimpleBridge` 潜行单格放置前往中岛地面（遇实心地面直接走、连通即停搭）→ 上中岛后用可行走部分路径追击真人（`COMBAT`），不再因隔虚空原地卡住。同时修复了 `VanillaActionService.placeBlock` 法线点积写反导致侧搭被拒的问题。详细运行记录见 `plugins/SkyWarsBots/botdebug.log`。
+
 SkyWarsBots 是一个面向 **Paper/Spigot 1.8.8** 的 SkyWars 假人补位插件。它会创建真实的 NMS 假人实体，并尽量让假人像普通玩家一样参与 HSkyWars 对局：加入竞技场、等待开局、开箱、拾取装备、搭路、战斗、追击、吃食物、撤退和死亡退出。
 
 > 本项目强绑定 Minecraft 1.8.8 的 `v1_8_R3` NMS/CraftBukkit，不适用于其他服务端版本。

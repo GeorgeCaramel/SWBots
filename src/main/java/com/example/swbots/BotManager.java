@@ -246,22 +246,7 @@ public final class BotManager implements Listener {
         if (bot == null || !bot.isAlive()) {
             return;
         }
-        Vector direction;
-        if (event.getDamager() instanceof Projectile) {
-            direction = ((Projectile) event.getDamager()).getVelocity().clone();
-        } else {
-            Location damagerLocation = event.getDamager().getLocation();
-            direction = bot.getLocation().toVector().subtract(
-                    new Vector(damagerLocation.getX(), damagerLocation.getY(),
-                            damagerLocation.getZ()));
-        }
-        direction.setY(0.0D);
-        double length = direction.length();
-        if (length < 0.001D) {
-            direction = new Vector(random.nextDouble() - 0.5D, 0.0D,
-                    random.nextDouble() - 0.5D);
-            length = direction.length();
-        }
+        // Vanilla NMS damageEntity computes knockback and writes entity.motX/motY/motZ.
         debugLogger.log(bot.getName(), "DAMAGED", "受到 " + event.getDamager().getType()
                 + (event.getDamager() instanceof Player ? "(" + event.getDamager().getName() + ")" : "")
                 + " 伤害，基础伤害=" + String.format("%.2f", event.getDamage())
@@ -269,11 +254,40 @@ public final class BotManager implements Listener {
                 + " 当前生命=" + String.format("%.2f", bot.getHealth())
                 + " 位置=" + bot.getLocation().getBlockX() + "," + bot.getLocation().getBlockY()
                 + "," + bot.getLocation().getBlockZ());
-        double strength = 0.45D;
-        bot.applyKnockback(direction.getX() / length * strength, 0.4D,
-                direction.getZ() / length * strength);
+        // Explicit server-side knockback: PlayerVelocityEvent arrives with (0,0,0) for melee on this server.
+        if (event.getDamager() instanceof Player || event.getDamager() instanceof Projectile) {
+            org.bukkit.Location from = event.getDamager().getLocation();
+            org.bukkit.Location to = bot.getLocation();
+            double dx = to.getX() - from.getX();
+            double dz = to.getZ() - from.getZ();
+            double len = Math.hypot(dx, dz);
+            if (len < 0.001D) {
+                double yawRad = Math.toRadians(bot.getLocation().getYaw());
+                dx = -Math.sin(yawRad); dz = Math.cos(yawRad);
+            } else {
+                dx /= len; dz /= len;
+            }
+            bot.applyDirectKnockback(dx * 0.42D, 0.40D, dz * 0.42D);
+        }
         if (event.getDamager() instanceof Player) {
             bot.noteAttacker((Player) event.getDamager());
+        } else if (event.getDamager() instanceof Projectile
+                && ((Projectile) event.getDamager()).getShooter() instanceof Player) {
+            bot.noteAttacker((Player) ((Projectile) event.getDamager()).getShooter());
+        }
+    }
+
+    /**
+     * Vanilla EntityHuman.attack / knockback computes a velocity vector, fires
+     * PlayerVelocityEvent, sends PacketPlayOutEntityVelocity to the client and
+     * restores server motX/Y/Z. Fake players swallow that packet, so we apply
+     * the exact vanilla vector server-side in Bot physics.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBotVelocityEvent(org.bukkit.event.player.PlayerVelocityEvent event) {
+        Bot bot = findBotByPlayer(event.getPlayer());
+        if (bot != null && bot.isAlive()) {
+            bot.applyVanillaKnockback(event.getVelocity().clone());
         }
     }
 
@@ -833,9 +847,52 @@ public final class BotManager implements Listener {
                     ? event.getEntity().getLastDamageCause().getCause() : "?")
                 + " 死亡位置=" + deadPlayer.getLocation().getBlockX() + ","
                 + deadPlayer.getLocation().getBlockY() + "," + deadPlayer.getLocation().getBlockZ());
+        // Drop all collected equipment/blocks on death. Manually spawn from
+        // getDrops() (fallback to inventory if keepInventory emptied the list)
+        // so neither gamerules nor later inventory cleanup can swallow the loot.
+        event.setKeepInventory(false);
+        event.setKeepLevel(false);
+        List<org.bukkit.inventory.ItemStack> deathLoot =
+                new ArrayList<org.bukkit.inventory.ItemStack>();
+        for (org.bukkit.inventory.ItemStack item : event.getDrops()) {
+            if (item != null && item.getType() != org.bukkit.Material.AIR && item.getAmount() > 0) {
+                deathLoot.add(item.clone());
+            }
+        }
+        if (deathLoot.isEmpty()) {
+            for (org.bukkit.inventory.ItemStack item : deadPlayer.getInventory().getContents()) {
+                if (item != null && item.getType() != org.bukkit.Material.AIR && item.getAmount() > 0) {
+                    deathLoot.add(item.clone());
+                }
+            }
+            for (org.bukkit.inventory.ItemStack item : deadPlayer.getInventory().getArmorContents()) {
+                if (item != null && item.getType() != org.bukkit.Material.AIR && item.getAmount() > 0) {
+                    deathLoot.add(item.clone());
+                }
+            }
+        }
         event.getDrops().clear();
         event.setDroppedExp(0);
         event.setDeathMessage(null);
+        deadPlayer.getInventory().clear();
+        int droppedStacks = 0;
+        // Drop at the real death location: items from void deaths fall straight
+        // into the void instead of being teleported back to an island.
+        org.bukkit.Location dropLoc = deadPlayer.getLocation();
+        for (org.bukkit.inventory.ItemStack loot : deathLoot) {
+            try {
+                deadPlayer.getWorld().dropItemNaturally(dropLoc, loot);
+                droppedStacks++;
+            } catch (Throwable ignored) {
+                // Keep dropping remaining stacks even if one fails.
+            }
+        }
+        debugLogger.log(bot.getName(), "DEATH_DROPS", "死亡掉落物品堆数=" + droppedStacks
+                + " 撒落位置=" + dropLoc.getBlockX() + "," + dropLoc.getBlockY() + "," + dropLoc.getBlockZ()
+                + (event.getEntity().getLastDamageCause() != null
+                    && event.getEntity().getLastDamageCause().getCause()
+                        == org.bukkit.event.entity.EntityDamageEvent.DamageCause.VOID
+                    ? "(虚空死亡,掉落物随虚空吞噬)" : ""));
 
         final Object arenaObj = bot.getArena();
         final List<Player> survivalByOnlineList = new ArrayList<Player>();
