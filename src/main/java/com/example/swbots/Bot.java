@@ -78,6 +78,9 @@ public final class Bot {
     private double lastWalkPathY;
     private Location lastProgressLoc;
     private long lastProgressTick;
+    private int chestOpenAttempts;
+    private long repositionUntilTick;
+    private double repositionDirX, repositionDirZ;
     private int stuckCount;
 
     // Bridge to mid state
@@ -409,13 +412,14 @@ public final class Bot {
 
     private void tickHomeLoot(long nowTick) {
         int bridgeBlocks = bridgeBlockCount();
-        if (!lootingIslandAway) {
-            if (chestTries >= 1 && bridgeBlocks >= MIN_BRIDGE_BLOCKS) {
-                enterBridgeToMid(nowTick, "已有足够桥块(" + bridgeBlocks + ")");
-                return;
-            }
-        } else if (chestTries >= 4) {
+        if (lootingIslandAway && chestTries >= 4) {
             setState(BotState.COMBAT, "目标岛装备已补充(已开" + chestTries + "箱)，开始作战");
+            return;
+        }
+        // Short sideways reposition between chest re-open attempts.
+        if (nowTick < repositionUntilTick) {
+            facePoint(targetChest != null ? targetChest.getBlock().getLocation().add(0.5D, 0.4D, 0.5D) : getLocation().add(0, 1, 0));
+            stepPhysics(repositionDirX * 0.22D, repositionDirZ * 0.22D);
             return;
         }
         if (nowTick < nextLootTick) {
@@ -425,9 +429,9 @@ public final class Bot {
 
         if (targetChest == null || visitedChestKeys.contains(LocationUtils.blockKey(targetChest))
                 || chestLocator.isCompleted(targetChest)
-                || (hook != null && arena != null && hook.hasChestGame(arena, targetChest))
+                || (chestOpenAttempts == 0 && hook != null && arena != null && hook.hasChestGame(arena, targetChest))
                 || !BlockUtils.isChest(targetChest.getBlock()) || targetStandSpot == null) {
-            if (targetChest != null && hook != null && arena != null
+            if (targetChest != null && chestOpenAttempts == 0 && hook != null && arena != null
                     && hook.hasChestGame(arena, targetChest)) {
                 debug.log(name, "CHEST_ALREADY_OPENED", "路上目标箱已被开启过(跳过不重复右键) "
                         + LocationUtils.blockKey(targetChest) + " isOpened="
@@ -463,6 +467,18 @@ public final class Bot {
             return;
         }
 
+        // Moving to a chest is capped at 10 seconds (200 ticks).
+        if (nowTick - targetSetTick > 200L) {
+            skippedChestKeys.add(LocationUtils.blockKey(targetChest));
+            debug.log(name, "CHEST_MOVE_TIMEOUT", "走向目标箱超过10秒仍未到达(移动时间上限10秒)，换下一个箱子 箱="
+                    + LocationUtils.blockKey(targetChest) + " 位置=" + fmt(self));
+            targetChest = null;
+            targetStandSpot = null;
+            walkPath = null;
+            chestOpenAttempts = 0;
+            nextLootTick = nowTick + 2L;
+            return;
+        }
         setState(BotState.SEARCH_CHEST, "沿规划路线前往箱子 " + LocationUtils.blockKey(targetChest));
         if (walkPath == null || nowTick - lastPathComputeTick >= 50L
                 || Math.abs(self.getY() - lastWalkPathY) > 1.5D) {
@@ -521,7 +537,8 @@ public final class Bot {
             lastProgressTick = nowTick;
         }
         double[] routed = applyDetour(nowTick, move, targetStandSpot);
-        stepPhysics(routed[0], routed[1]);
+        double[] safeRouted = guardEdgeMove(self, routed);
+        stepPhysics(safeRouted[0], safeRouted[1]);
     }
 
     private boolean pickNextHomeChest(long nowTick) {
@@ -545,6 +562,8 @@ public final class Bot {
 
         targetChest = best;
         targetStandSpot = spot;
+        chestOpenAttempts = 0;
+        repositionUntilTick = 0L;
         walkPath = null;
         walkIndex = 0;
         targetSetTick = nowTick;
@@ -601,7 +620,8 @@ public final class Bot {
     }
 
     private void openAndLoot(Block chestBlock, long nowTick) {
-        nextLootTick = nowTick + 6L;
+        chestOpenAttempts++;
+        nextLootTick = nowTick + 10L;
         facePoint(chestBlock.getLocation().add(0.5D, 0.4D, 0.5D));
         Location chosen = chestBlock.getLocation();
         if (chestLocator != null && chestLocator.isCompleted(chosen)) {
@@ -636,9 +656,13 @@ public final class Bot {
                 }
             }
             if (chestInventory == null) {
+                if (scheduleChestReopenRetry(chosen, nowTick, "库存为null")) {
+                    return;
+                }
                 skippedChestKeys.add(LocationUtils.blockKey(chosen));
-                debug.log(name, "CHEST_INV_FAIL", "右键后库存为null，跳过 " + LocationUtils.blockKey(chosen));
+                debug.log(name, "CHEST_INV_FAIL", "重试5次后库存仍为null，跳过 " + LocationUtils.blockKey(chosen));
                 targetChest = null;
+                chestOpenAttempts = 0;
                 return;
             }
 
@@ -653,7 +677,15 @@ public final class Bot {
             String extrasTaken = ItemUtils.lootExtras(chestInventory, inv);
             int totalBridgeBlocks = ItemUtils.countBridgeBlocks(inv);
 
+            // If no equipment was obtained, move slightly and retry opening (up to 5 times) before giving up on chest.
+            if (gearLoot.taken <= 0 && chestOpenAttempts < 5) {
+                body.setChestLid(chestBlock, true);
+                scheduleChestReopenRetry(chosen, nowTick, "未获得装备(原物品=" + beforeItems
+                        + " 右键通过=" + rightClickOk + " 桥块+" + blocksTaken + ")");
+                return;
+            }
             chestTries++;
+            chestOpenAttempts = 0;
             visitedChestKeys.add(LocationUtils.blockKey(chosen));
             chestLocator.markCompleted(chosen);
             targetChest = null;
@@ -678,14 +710,28 @@ public final class Bot {
             plugin.getLogger().info("[Bot] " + name + " 开箱拿到装备" + gearLoot.taken + "件、桥块+" + blocksTaken
                     + "（背包桥块共" + totalBridgeBlocks + "）");
 
-            if (!lootingIslandAway && totalBridgeBlocks >= MIN_BRIDGE_BLOCKS) {
-                enterBridgeToMid(nowTick, "开箱拿到桥块后总数=" + totalBridgeBlocks);
-            }
+            // Home chest priority: keep looting remaining home chests first before deciding bridge-to-mid or combat.
         } catch (Throwable throwable) {
             skippedChestKeys.add(LocationUtils.blockKey(chosen));
             targetChest = null;
             debug.error(name, "CHEST_EXCEPTION", throwable);
         }
+    }
+
+    /** Moves a short sideways step beside the chest, then re-opens it (up to 5 attempts total). */
+    private boolean scheduleChestReopenRetry(Location chosen, long nowTick, String reason) {
+        if (chestOpenAttempts >= 5) return false;
+        double cx = chosen.getX() + 0.5D - getLocation().getX();
+        double cz = chosen.getZ() + 0.5D - getLocation().getZ();
+        double len = Math.max(0.001D, Math.hypot(cx, cz));
+        double side = (chestOpenAttempts % 2 == 0) ? 1.0D : -1.0D;
+        repositionDirX = (-cz / len) * side;
+        repositionDirZ = (cx / len) * side;
+        repositionUntilTick = nowTick + 12L + random.nextInt(8);
+        nextLootTick = repositionUntilTick + 1L;
+        debug.log(name, "CHEST_RETRY_MOVE", "开箱未达预期(" + reason + ")，第 " + chestOpenAttempts
+                + "/5 次后小幅移动位置再重开 位置=" + fmt(getLocation()));
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -753,6 +799,10 @@ public final class Bot {
     }
 
     private void enterBridgeToMid(long nowTick, String reason) {
+        if (!body.isOnGround()) {
+            debug.log(name, "BRIDGE_DEFER_AIRBORNE", "当前不在地面(空中/下落中)，暂不进入搭桥状态 pos=" + fmt(getLocation()));
+            return;
+        }
         targetChest = null;
         walkPath = null;
         lootingIslandAway = false;
@@ -1024,22 +1074,31 @@ public final class Bot {
         double dirLen = Math.max(0.001D, Math.hypot(dirX, dirZ));
         double ux = dirX / dirLen, uz = dirZ / dirLen;
 
-        // Aggressive drop-down chase: if target is below us and landing below is NOT void, jump down to fight.
+        // Falling into the void: do NOT steer horizontally mid-air or start new bridges, fall straight and clean.
+        if (!body.isOnGround() && verticalVelocity < -0.6D) {
+            dropChaseUntilTick = 0L;
+            stepPhysics(0.0D, 0.0D);
+            return;
+        }
+        // Aggressive drop-down chase: ONLY short local drop onto a verified landing pad directly below/ahead of Bot.
         if (nowTick < dropChaseUntilTick) {
-            if (nowTick - dropChaseStartTick > 12L && body.isOnGround() && (dy < 1.6D || Math.hypot(knockX, knockZ) < 0.03D)) {
+            if (nowTick - dropChaseStartTick > 8L && body.isOnGround()) {
+                dropChaseUntilTick = 0L;
+            } else if (nowTick - dropChaseStartTick > 22L) {
                 dropChaseUntilTick = 0L;
             } else {
-                stepPhysics(ux * 0.22D, uz * 0.22D);
+                double push = nowTick - dropChaseStartTick <= 5L ? 0.16D : 0.0D;
+                stepPhysics(ux * push, uz * push);
                 return;
             }
         }
-        if (body.isOnGround() && dy > 2.0D && dy < 18.0D
+        if (body.isOnGround() && dy > 2.0D && dy <= 6.0D && horiz <= 6.0D
                 && hasSolidLandingBelowDrop(self, targetLoc, ux, uz)) {
             dropChaseStartTick = nowTick;
-            dropChaseUntilTick = nowTick + 45L;
-            debug.log(name, "COMBAT_DROP_DOWN", "目标在下方(" + String.format("%.1f", dy)
-                    + "格)且下方非虚空，直接跳下追击 pos=" + fmt(self) + " target=" + fmt(targetLoc));
-            stepPhysics(ux * 0.24D, uz * 0.24D);
+            dropChaseUntilTick = nowTick + 24L;
+            debug.log(name, "COMBAT_DROP_DOWN", "目标近处下方(" + String.format("%.1f", dy)
+                    + "格)且起跳点前下方已确认有落脚点，小步走下 pos=" + fmt(self) + " target=" + fmt(targetLoc));
+            stepPhysics(ux * 0.16D, uz * 0.16D);
             return;
         }
 
@@ -1080,7 +1139,7 @@ public final class Bot {
         }
         // Anti-staring-contest: if enemy is across a void gap and we barely move
         // toward them, bridge straight over to their island after a short delay.
-        boolean blockedByVoid = distBody > 4.0D && (!BlockUtils.hasGroundAhead(self, ux, uz) || chaseStalled);
+        boolean blockedByVoid = body.isOnGround() && distBody > 4.0D && (!BlockUtils.hasGroundAhead(self, ux, uz) || chaseStalled);
         if (blockedByVoid) {
             edgeStareTicks++;
             if (edgeStareTicks >= (chaseStalled ? Math.min(stareThreshold, 45) : stareThreshold)) {
@@ -1130,8 +1189,9 @@ public final class Bot {
         } else {
             edgeStareTicks = Math.max(0, edgeStareTicks - 2);
         }
-        double[] routedMove = applyDetour(nowTick, move, targetLoc);
-        stepPhysics(routedMove[0], routedMove[1]);
+        double[] movedT = applyDetour(nowTick, move, targetLoc);
+        double[] guardedMove = guardEdgeMove(self, movedT);
+        stepPhysics(guardedMove[0], guardedMove[1]);
     }
 
     private double meleeDistance(Player target) {
@@ -1657,8 +1717,11 @@ public final class Bot {
             }
         }
         double kbDrag = body.isOnGround() ? 0.55D : 0.91D;
-        double dx = moveX + knockX;
-        double dz = moveZ + knockZ;
+        // While knocked into the air, suppress self-propelled movement so the bot flies a clean ballistic arc.
+        boolean airborneKnock = !body.isOnGround() && isKnockActive();
+        double selfMoveScale = airborneKnock ? 0.0D : 1.0D;
+        double dx = moveX * selfMoveScale + knockX;
+        double dz = moveZ * selfMoveScale + knockZ;
         knockX *= kbDrag;
         knockZ *= kbDrag;
         if (Math.hypot(knockX, knockZ) < 0.02D) { knockX = 0.0D; knockZ = 0.0D; }
@@ -1758,30 +1821,42 @@ public final class Bot {
 
     private boolean isKnockActive() { return Math.hypot(knockX, knockZ) > 0.04D; }
 
-    /** Returns true if jumping forward toward a lower target lands on real blocks near the target's height (not into void). */
+    /** Prevents ground movement from stepping straight off a ledge into void; slides along safe axis if available. */
+    private double[] guardEdgeMove(Location self, double[] m) {
+        if (!body.isOnGround() || (m[0] == 0.0D && m[1] == 0.0D)) return m;
+        double len = Math.hypot(m[0], m[1]);
+        if (len < 1e-4D) return m;
+        if (BlockUtils.hasGroundAhead(self, m[0] / len, m[1] / len)) return m;
+        if (Math.abs(m[0]) > 0.01D && BlockUtils.hasGroundAhead(self, Math.signum(m[0]), 0.0D)) {
+            return new double[]{m[0], 0.0D};
+        }
+        if (Math.abs(m[1]) > 0.01D && BlockUtils.hasGroundAhead(self, 0.0D, Math.signum(m[1]))) {
+            return new double[]{0.0D, m[1]};
+        }
+        if (ticks - lastEdgeStopLog >= 40L) {
+            lastEdgeStopLog = ticks;
+            debug.log(name, "VOID_EDGE_STOP", "前方落脚点无支撑方块，停步/沿安全轴向防滑下虚空 pos=" + fmt(self));
+        }
+        return new double[]{0.0D, 0.0D};
+    }
+    private long lastEdgeStopLog;
+
+    /** Returns true ONLY if ground directly beneath/ahead of Bot (within 1.8m) has a solid landing tier near the drop bottom. */
     private boolean hasSolidLandingBelowDrop(Location self, Location targetLoc, double ux, double uz) {
         org.bukkit.World world = self.getWorld();
         if (world == null) return false;
-        int minScanY = Math.max(1, (int) Math.floor(targetLoc.getY()) - 4);
-        double[] probes = {1.2D, 2.2D};
+        int minScanY = Math.max(1, (int) Math.floor(targetLoc.getY()) - 2);
+        int startY = (int) Math.floor(self.getY()) - 2;
+        double[] probes = {0.8D, 1.5D};
         for (double probe : probes) {
-            double px = self.getX() + ux * probe;
-            double pz = self.getZ() + uz * probe;
-            int bx = (int) Math.floor(px);
-            int bz = (int) Math.floor(pz);
-            int startY = Math.min((int) Math.floor(self.getY()) - 2, (int) Math.floor(self.getY() - 1.0D));
+            int bx = (int) Math.floor(self.getX() + ux * probe);
+            int bz = (int) Math.floor(self.getZ() + uz * probe);
             for (int by = startY; by >= minScanY; by--) {
-                org.bukkit.block.Block b = world.getBlockAt(bx, by, bz);
-                if (b.getType().isSolid()) {
-                    // Found solid floor above/near target's tier -> not a void drop.
-                    return by + 1.0D >= minScanY && by + 1.0D <= targetLoc.getY() + 4.0D;
+                if (world.getBlockAt(bx, by, bz).getType().isSolid()
+                        && BlockUtils.canFitPlayer(world, bx + 0.5D, by + 1.0D, bz + 0.5D)) {
+                    return true; // real landing surface directly below our drop path
                 }
             }
-        }
-        // Also check directly under target's column: if target is standing on solid ground, the tier is real.
-        int tbx = targetLoc.getBlockX(), tbz = targetLoc.getBlockZ();
-        for (int by = (int) Math.floor(targetLoc.getY()); by >= minScanY; by--) {
-            if (world.getBlockAt(tbx, by, tbz).getType().isSolid()) return true;
         }
         return false;
     }

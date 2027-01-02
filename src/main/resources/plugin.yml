@@ -1,5 +1,5 @@
 name: SkyWarsBots
-version: 1.7.3
+version: 1.7.5
 main: com.example.swbots.SkyWarsBots
 author: You
 softdepend:
